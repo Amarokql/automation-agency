@@ -12,5 +12,5 @@
 
 ## Структура
 - `workflows/` — экспорты n8n workflows (JSON)
-- `docs/` — документация продуктов
+- `docs/` — документация: `architecture.md`, `architecture-request.md`, `opencode-setup.md`
 - `scripts/` — вспомогательные скрипты

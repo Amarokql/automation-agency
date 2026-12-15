@@ -21,3 +21,9 @@
 - workflows/ — JSON-экспорты n8n workflows
 - docs/ — описания продуктов и решений
 - scripts/ — вспомогательные скрипты
+
+## Модели и плагины
+- Основная модель: `openrouter/deepseek/deepseek-v4.1-flash-1214`; планирование: `openrouter/google/gemini-4-neon`; фолбэк: Gemini 4 Hydrogen → GPT-6.1 Terra.
+- Плагины: `opencode-runtime-fallback`, `@ramtinj95/opencode-tokenscope`, `opencode-trim`; подробности — `docs/opencode-setup.md`.
+- Премиальные модели (Claude Fable 5.2 и др.) — только для одноразовых сложных задач и по согласованию; следить за балансом OpenRouter.
+- Архитектура продукта: `docs/architecture.md` (запрос — `docs/architecture-request.md`).
