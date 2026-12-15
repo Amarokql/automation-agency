@@ -26,6 +26,10 @@
               "type": "string"
             },
             {
+              "name": "desired_time",
+              "type": "string"
+            },
+            {
               "name": "name",
               "type": "string"
             },
@@ -65,7 +69,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const src = $input.first()?.json ?? {};\nconst s = (v) => (v === undefined || v === null) ? '' : String(v);\nconst service = s(src.service).trim();\nconst name = s(src.name).trim();\nconst phoneRaw = s(src.phone).trim();\nconst comment = s(src.comment).trim();\nconst chat_id = s(src.chat_id).trim();\nconst tg_username = s(src.tg_username).trim();\n\nconst fail = (field, error) => [{ json: { ok: false, error, field } }];\n\nif (!service) return fail('service', 'Не указана услуга.');\nif (!name) return fail('name', 'Не указано имя.');\nconst nameRe = /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё '\\-]{1,59}$/;\nif (name.length < 2 || name.length > 60 || !nameRe.test(name)) {\n  return fail('name', 'Укажите корректное имя: от 2 до 60 букв, пробел, дефис или апостроф, не только цифры.');\n}\nif (!phoneRaw) return fail('phone', 'Не указан телефон.');\nconst digits = phoneRaw.replace(/\\D/g, '');\nlet normalizedPhone = '';\nif (digits.length === 11 && digits.startsWith('8')) normalizedPhone = '+7' + digits.slice(1);\nelse if (digits.length === 10) normalizedPhone = '+7' + digits;\nelse if (digits.length === 11 && digits.startsWith('7')) normalizedPhone = '+' + digits;\nif (!/^\\+7\\d{10}$/.test(normalizedPhone)) {\n  return fail('phone', 'Укажите телефон в формате +7XXXXXXXXXX.');\n}\nconst consentStr = s(src.consent).trim().toLowerCase();\nif (!(src.consent === true || consentStr === 'true' || consentStr === 'да' || consentStr === 'yes' || consentStr === '1')) {\n  return fail('consent', 'Необходимо согласие на обработку персональных данных.');\n}\nif (!chat_id) return fail('chat_id', 'Не указан chat_id.');\nif (comment.length > 500) return fail('comment', 'Комментарий не должен превышать 500 символов.');\n\nreturn [{ json: { ok: true, service, name, phone: normalizedPhone, comment, consent: 'true', chat_id, tg_username } }];"
+        "jsCode": "const src = $input.first()?.json ?? {};\nconst s = (v) => (v === undefined || v === null) ? '' : String(v);\nconst service = s(src.service).trim();\nconst desired_time = s(src.desired_time).trim();\nconst name = s(src.name).trim();\nconst phoneRaw = s(src.phone).trim();\nconst comment = s(src.comment).trim();\nconst chat_id = s(src.chat_id).trim();\nconst tg_username = s(src.tg_username).trim();\n\nconst fail = (field, error) => [{ json: { ok: false, error, field } }];\n\nif (!service) return fail('service', 'Не указана услуга.');\nif (desired_time.length < 3 || desired_time.length > 100) {\n  return fail('desired_time', 'Укажите желаемые дату и время визита.');\n}\nif (!name) return fail('name', 'Не указано имя.');\nconst nameRe = /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё '\\-]{1,59}$/;\nif (name.length < 2 || name.length > 60 || !nameRe.test(name)) {\n  return fail('name', 'Укажите корректное имя: от 2 до 60 букв, пробел, дефис или апостроф, не только цифры.');\n}\nif (!phoneRaw) return fail('phone', 'Не указан телефон.');\nconst digits = phoneRaw.replace(/\\D/g, '');\nlet normalizedPhone = '';\nif (digits.length === 11 && digits.startsWith('8')) normalizedPhone = '+7' + digits.slice(1);\nelse if (digits.length === 10) normalizedPhone = '+7' + digits;\nelse if (digits.length === 11 && digits.startsWith('7')) normalizedPhone = '+' + digits;\nif (!/^\\+7\\d{10}$/.test(normalizedPhone)) {\n  return fail('phone', 'Укажите телефон в формате +7XXXXXXXXXX.');\n}\nconst consentStr = s(src.consent).trim().toLowerCase();\nif (!(src.consent === true || consentStr === 'true' || consentStr === 'да' || consentStr === 'yes' || consentStr === '1')) {\n  return fail('consent', 'Необходимо согласие на обработку персональных данных.');\n}\nif (!chat_id) return fail('chat_id', 'Не указан chat_id.');\nif (comment.length > 500) return fail('comment', 'Комментарий не должен превышать 500 символов.');\n\nreturn [{ json: { ok: true, service, desired_time, name, phone: normalizedPhone, comment, consent: 'true', chat_id, tg_username } }];"
       }
     },
     {
@@ -158,6 +162,12 @@
               "id": "service",
               "name": "service",
               "value": "={{ $('Validate input').first().json.service }}",
+              "type": "string"
+            },
+            {
+              "id": "desired_time",
+              "name": "desired_time",
+              "value": "={{ $('Validate input').first().json.desired_time }}",
               "type": "string"
             },
             {
@@ -258,7 +268,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const ctx = $('Prepare context').first().json ?? {};\nconst rows = $('Get today leads').all().map(i => i.json ?? {}).filter(r => Object.keys(r).length > 0);\nconst today = new Date().toISOString().slice(0, 10);\nconst chatId = String(ctx.chat_id ?? '').trim();\nconst maxRaw = Number(ctx.max_leads_per_day);\nconst maxLeads = Number.isFinite(maxRaw) && maxRaw > 0 ? Math.floor(maxRaw) : 50;\nconst todayCount = rows.filter(r =>\n  String(r.chat_id ?? '').trim() === chatId &&\n  String(r.created_at ?? '').startsWith(today)\n).length;\nif (todayCount >= maxLeads) {\n  return [{ json: { ok: false, error: 'Достигнут дневной лимит заявок. Попробуйте завтра.' } }];\n}\nconst chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';\nlet suffix = '';\nfor (let i = 0; i < 4; i++) {\n  suffix += chars[Math.floor(Math.random() * chars.length)];\n}\nconst now = new Date().toISOString();\nconst datePart = now.slice(0, 10).replace(/-/g, '');\nconst leadId = 'L-' + datePart + '-' + suffix;\nreturn [{ json: {\n  ok: true,\n  lead_id: leadId,\n  created_at: now,\n  service: ctx.service,\n  name: ctx.name,\n  phone: ctx.phone,\n  comment: ctx.comment || '',\n  consent: 'true',\n  chat_id: chatId,\n  tg_username: ctx.tg_username || '',\n  admin_chat_id: String(ctx.admin_chat_id ?? '').trim(),\n  max_leads_per_day: maxLeads\n} }];"
+        "jsCode": "const ctx = $('Prepare context').first().json ?? {};\nconst rows = $('Get today leads').all().map(i => i.json ?? {}).filter(r => Object.keys(r).length > 0);\nconst today = new Date().toISOString().slice(0, 10);\nconst chatId = String(ctx.chat_id ?? '').trim();\nconst maxRaw = Number(ctx.max_leads_per_day);\nconst maxLeads = Number.isFinite(maxRaw) && maxRaw > 0 ? Math.floor(maxRaw) : 50;\nconst todayCount = rows.filter(r =>\n  String(r.chat_id ?? '').trim() === chatId &&\n  String(r.created_at ?? '').startsWith(today)\n).length;\nif (todayCount >= maxLeads) {\n  return [{ json: { ok: false, error: 'Достигнут дневной лимит заявок. Попробуйте завтра.' } }];\n}\nconst chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';\nlet suffix = '';\nfor (let i = 0; i < 4; i++) {\n  suffix += chars[Math.floor(Math.random() * chars.length)];\n}\nconst now = new Date().toISOString();\nconst datePart = now.slice(0, 10).replace(/-/g, '');\nconst leadId = 'L-' + datePart + '-' + suffix;\nreturn [{ json: {\n  ok: true,\n  lead_id: leadId,\n  created_at: now,\n  service: ctx.service,\n  desired_time: ctx.desired_time,\n  name: ctx.name,\n  phone: ctx.phone,\n  comment: ctx.comment || '',\n  consent: 'true',\n  chat_id: chatId,\n  tg_username: ctx.tg_username || '',\n  admin_chat_id: String(ctx.admin_chat_id ?? '').trim(),\n  max_leads_per_day: maxLeads\n} }];"
       }
     },
     {
@@ -376,6 +386,15 @@
               "canBeUsedToMatch": true
             },
             {
+              "id": "desired_time",
+              "displayName": "desired_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
               "id": "comment",
               "displayName": "comment",
               "required": false,
@@ -456,6 +475,7 @@
             "name": "={{ $('Check daily limit and build lead').first().json.name }}",
             "phone": "={{ $('Check daily limit and build lead').first().json.phone }}",
             "service": "={{ $('Check daily limit and build lead').first().json.service }}",
+            "desired_time": "={{ $('Check daily limit and build lead').first().json.desired_time }}",
             "comment": "={{ $('Check daily limit and build lead').first().json.comment }}",
             "consent": "true",
             "status": "new",
@@ -481,7 +501,7 @@
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $('Check daily limit and build lead').first().json.admin_chat_id }}",
-        "text": "={{ (() => { const c = $('Check daily limit and build lead').first().json ?? {}; const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const lines = ['🆕 Заявка ' + esc(c.lead_id), 'Услуга: ' + (c.service ? esc(c.service) : '—'), 'Комментарий: ' + (c.comment ? esc(c.comment) : '—'), 'Имя: ' + (c.name ? esc(c.name) : '—'), 'Телефон: ' + (c.phone ? esc(c.phone) : '—'), 'Telegram: ' + (c.tg_username ? '@' + esc(String(c.tg_username).replace(/^@+/, '')) : '—'), 'Создана: ' + (c.created_at ? esc(c.created_at) : '—')]; return lines.join(String.fromCharCode(10)); })() }}",
+        "text": "={{ (() => { const c = $('Check daily limit and build lead').first().json ?? {}; const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const lines = ['🆕 Заявка ' + esc(c.lead_id), 'Услуга и желаемое время: ' + (c.service ? esc(c.service) : '—') + ' — ' + (c.desired_time ? esc(c.desired_time) : '—'), 'Имя: ' + (c.name ? esc(c.name) : '—'), 'Телефон: ' + (c.phone ? esc(c.phone) : '—'), 'Комментарий: ' + (c.comment ? esc(c.comment) : '—'), 'Telegram: ' + (c.tg_username ? '@' + esc(String(c.tg_username).replace(/^@+/, '')) : '—'), 'Создана: ' + (c.created_at ? esc(c.created_at) : '—')]; return lines.join(String.fromCharCode(10)); })() }}",
         "replyMarkup": "inlineKeyboard",
         "inlineKeyboard": {
           "rows": [

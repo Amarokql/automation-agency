@@ -37,3 +37,7 @@
 - Хранение: n8n Data Tables — основная БД (config, sessions, leads); Google Sheets — показательный слой (подключается после авторизации Google в n8n).
 - Не трогать существующие workflows «AI-Генератор КП из голоса (Ремонт)», «My workflow» и прочие credentials.
 - Автономный режим: решения принимать самостоятельно; тексты, услуги, лимиты — настраиваемые через таблицу config.
+
+## Демо-стенд «Зубная фея» (15.12.2026)
+- Кейс: стоматология «Зубная фея»; прайс — Data Table services (ioenkEmPV2DLwuAz) и data/services.json; в leads добавлена desired_time; 6 демо-записей (is_test=true).
+- AI-промпт настроен на стоматологию и запись на приём; Google Sheets ожидает подключения Google-credential. Презентация: README.md, docs/demo-scenario.md, docs/case-summary.md.
