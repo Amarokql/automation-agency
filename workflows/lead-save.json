@@ -721,6 +721,70 @@
           ]
         }
       }
+    },
+    {
+      "id": "c7f4a9e2-3b1d-4e8a-9f6c-2d5b7a1e4c90",
+      "name": "Sync to Google Sheets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1552,
+        416
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbxE49wELCcsuBG5-GxqCsYSy0mLtTcP1v9c8eAyc79gFHCdxTX-Xtbx8YOOA7KOH3SA/exec",
+        "authentication": "none",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "created_at",
+              "value": "={{ $('Check daily limit and build lead').first().json.created_at }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Check daily limit and build lead').first().json.name }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $('Check daily limit and build lead').first().json.phone }}"
+            },
+            {
+              "name": "service",
+              "value": "={{ $('Check daily limit and build lead').first().json.service }}"
+            },
+            {
+              "name": "desired_time",
+              "value": "={{ $('Check daily limit and build lead').first().json.desired_time }}"
+            },
+            {
+              "name": "lead_id",
+              "value": "={{ $('Check daily limit and build lead').first().json.lead_id }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 21
+            }
+          },
+          "timeout": 25000,
+          "response": {
+            "response": {
+              "responseFormat": "autodetect"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
     }
   ],
   "connections": {
@@ -826,17 +890,6 @@
         ]
       ]
     },
-    "Insert lead": {
-      "main": [
-        [
-          {
-            "node": "Send admin card",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Send admin card": {
       "main": [
         [
@@ -860,6 +913,28 @@
         [
           {
             "node": "Return success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert lead": {
+      "main": [
+        [
+          {
+            "node": "Sync to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send admin card",
             "type": "main",
             "index": 0
           }

@@ -41,3 +41,6 @@
 ## Демо-стенд «Зубная фея» (15.12.2026)
 - Кейс: стоматология «Зубная фея»; прайс — Data Table services (ioenkEmPV2DLwuAz) и data/services.json; в leads добавлена desired_time; 6 демо-записей (is_test=true).
 - AI-промпт настроен на стоматологию и запись на приём; Google Sheets ожидает подключения Google-credential. Презентация: README.md, docs/demo-scenario.md, docs/case-summary.md.
+
+## Google Sheets (Apps Script) — подключено 15.12.2026
+- URL веб-приложения хранится в config.sheets_webapp_url и в узле Sync to Google Sheets workflow lead-save. Код: scripts/apps_script.gs, инструкция docs/google-sheets-apps-script.md.

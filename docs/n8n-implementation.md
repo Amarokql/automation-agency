@@ -51,3 +51,9 @@
 - Проверено: вопрос про отбеливание → ответ 15000 ₽; сообщение с записью на лечение кариеса «завтра в 11:00» → `save_lead` → заявка `L-20261215-69Y1` (удалена после теста).
 - Google Sheets: ожидает подключения Google-credential в n8n; после этого создать лист «Зубная фея — демо» (вкладки «Прайс» и «Записи»), заполнить демо-данными и добавить синхронизацию в `lead-save` (колонки: Дата/Время создания, Имя клиента, Телефон, Услуга и желаемое время).
 - Презентационные файлы: `README.md` (кейс), `docs/demo-scenario.md`, `docs/case-summary.md`, `data/services.json`, `data/demo_leads.json`, `scripts/seed_demo.py`.
+
+## Google Sheets через Apps Script — подключено (15.12.2026)
+- Веб-приложение Apps Script развёрнуто; URL сохранён в Data Table config (ключ `sheets_webapp_url`) и используется в HTTP-узле. Код скрипта — `scripts/apps_script.gs` (setup создаёт листы «Прайс» и «Записи» с демо-данными; doPost дописывает заявки; GET возвращает JSON).
+- В workflow `lead-save` добавлен узел **Sync to Google Sheets** (HTTP Request POST, JSON `{created_at,name,phone,service,desired_time,lead_id}`, follow redirects, onError continueRegularOutput, retry 2 попытки) между `Insert lead` и `Send admin card`.
+- Проверено e2e: сообщение боту → AI → `save_lead` → заявка `L-20261215-44GP` → Apps Script ответил `{ok:true,row:8,lead_id:'L-20261215-44GP'}`; тестовая заявка удалена из Data Table `leads`. В Google Sheet осталась тестовая строка «Мария Соколова» (row 8) — для чистого демо-набора перезапустить `setup()` в Apps Script.
+- При смене URL веб-приложения обновить значение `sheets_webapp_url` в config и URL в узле Sync to Google Sheets.
