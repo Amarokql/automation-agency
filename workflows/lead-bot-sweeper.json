@@ -1,0 +1,367 @@
+{
+  "id": "fmmwHHOjwo7JZZTC",
+  "name": "lead-bot-sweeper",
+  "active": true,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "8dec6ea1-8d13-437b-9642-55b873f0a5a8",
+      "name": "Schedule every 5 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f38a64f7-1b87-423d-bc71-067a06eb46a5",
+      "name": "Get config",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "CV596Y6eNpW0aNNE",
+          "cachedResultName": "config"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "condition": "eq",
+              "keyValue": "admin_chat_id"
+            },
+            {
+              "keyName": "key",
+              "condition": "eq",
+              "keyValue": "admin_user_ids"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "2fb27a12-65cc-4fd3-aad5-aa5e194c2024",
+      "name": "Get pending leads",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "position": [
+        496,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "admin_notified",
+              "condition": "eq",
+              "keyValue": "false"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 20,
+        "orderBy": true,
+        "orderByColumn": "created_at",
+        "orderByDirection": "ASC"
+      }
+    },
+    {
+      "id": "d2d17f1c-988f-4651-95b1-334f20da1e27",
+      "name": "Send lead card",
+      "webhookId": "6c682638-ef46-434b-af20-1f9598a2eb93",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "position": [
+        720,
+        224
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ (() => { const rows = $('Get config').all().map(i => i.json ?? {}); const row = rows.find(r => r.key === 'admin_chat_id'); return row && row.value !== undefined && row.value !== null ? String(row.value).trim() : ''; })() }}",
+        "text": "={{ (() => { const lead = $('Get pending leads').item.json ?? {}; const comment = lead.comment !== undefined && lead.comment !== null && String(lead.comment).trim() !== '' ? String(lead.comment) : '—'; const rawTg = lead.tg_username !== undefined && lead.tg_username !== null ? String(lead.tg_username).trim() : ''; const tg = rawTg !== '' ? '@' + rawTg.replace(/^@+/, '') : '—'; const lines = ['🆕 Заявка ' + String(lead.lead_id ?? '—'), 'Услуга: ' + (lead.service ? String(lead.service) : '—'), 'Комментарий: ' + comment, 'Имя: ' + (lead.name ? String(lead.name) : '—'), 'Телефон: ' + (lead.phone ? String(lead.phone) : '—'), 'Telegram: ' + tg, 'Создана: ' + (lead.created_at ? String(lead.created_at) : '—')]; return lines.join(String.fromCharCode(10)); })() }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "В работу",
+                    "additionalFields": {
+                      "callback_data": "=st:in_progress:{{ $('Get pending leads').item.json.lead_id }}"
+                    }
+                  },
+                  {
+                    "text": "Закрыть",
+                    "additionalFields": {
+                      "callback_data": "=st:closed:{{ $('Get pending leads').item.json.lead_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "cef992c1-56c9-4e8d-a522-c40573e6f6ce",
+      "name": "Update lead notified",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Get pending leads').item.json.lead_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "admin_notified": "true",
+            "admin_message_id": "={{ String($('Send lead card').item.json.result?.message_id ?? '') }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "e197d16f-657a-4aa0-b0c1-fafaa4e2c975",
+      "name": "Skip failed lead",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        944,
+        320
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4704abde-2ba3-473f-861e-af0ad29506da",
+      "name": "Get sessions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "position": [
+        496,
+        320
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "44994b6d-51a4-47fc-8f05-d88e445a4807",
+      "name": "Filter expired sessions",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Get sessions').item.json.expires_at ? DateTime.fromISO($('Get sessions').item.json.expires_at).toMillis() : 0 }}",
+              "rightValue": "={{ $now.toMillis() }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "3a980fd2-42bc-486c-a470-14279c3b94f0",
+      "name": "Delete expired sessions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        320
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Filter expired sessions').item.json.id }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule every 5 min": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Get pending leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get pending leads": {
+      "main": [
+        [
+          {
+            "node": "Send lead card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send lead card": {
+      "main": [
+        [
+          {
+            "node": "Update lead notified",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip failed lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get sessions": {
+      "main": [
+        [
+          {
+            "node": "Filter expired sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter expired sessions": {
+      "main": [
+        [
+          {
+            "node": "Delete expired sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+# Реализация Telegram-бота приёма заявок (15.12.2026)
+
+## Идентификаторы
+- Проект n8n: `Ilv7rI4QUyBM0pQx`
+- Data Tables: `config` — `CV596Y6eNpW0aNNE`, `sessions` — `YHd8oZIIf4g2FLhG`, `leads` — `7SgPD6nFCYttK12j`
+- Workflows (все active): `lead-bot` — `qYr10hqjC5jZGVPT` (51 узел), `lead-bot-sweeper` — `fmmwHHOjwo7JZZTC` (9 узлов), `lead-bot-error` — `sv0M3r0qGlvNjmxo` (3 узла)
+- Telegram-бот: `{{telegram_bot}}` (id {{telegram_bot_id}}), credential **«Telegram account 3»** (`{{credential_id}}`, тип telegramApi), создан через публичный REST API n8n
+- Админ/тех-чат и user_id: `{{admin_user_id}}` (в таблице `config`)
+
+## Критично: чужие credentials
+- **«Telegram account 2»** (`{{credential_id}}`, бот {{bot_id}}) — используется активным workflow «AI-Генератор КП из голоса (Ремонт)». НЕ изменять и НЕ переиспользовать: у одного бота может быть только один webhook.
+- **«Telegram account»** (`{{credential_id}}`, бот {{bot_id}}) — credential «My workflow». Не трогать.
+- Инцидент 15.12.2026: при первой публикации `lead-bot` по ошибке использован credential «Telegram account 2», webhook существующего бота был перехвачен. Исправлено: наши workflow сняты с публикации, webhook существующего бота восстановлен вручную на `.../webhook/1f15cccb-bfbf-4555-8d5f-613b875b4ed0/webhook` с secret_token `{{workflow_id}}_{{node_id}}`; создан «Telegram account 3»; все три workflow переключены на него и перепубликованы. Оба webhook проверены через getWebhookInfo.
+
+## Webhook и туннель
+- Webhook нашего бота: `https://{{cloudflare_tunnel_url}}/webhook/{{webhook_id}}/webhook`, secret_token = `qYr10hqjC5jZGVPT_<id узла Telegram Trigger>` (передаётся Telegram как X-Telegram-Bot-Api-Secret-Token).
+- При перезапуске `cloudflared-quick.service` URL туннеля меняется. Порядок восстановления (под root для n8n-контейнера + наши действия):
+  1. узнать новый URL: `journalctl -u cloudflared-quick.service`;
+  2. обновить `WEBHOOK_URL` у контейнера n8n (пересоздать с тем же образом/томом/портами/env, см. инструкцию в истории);
+  3. переактивировать наш `lead-bot` (deactivate/activate или publish через MCP) — n8n выставит setWebhook на новый URL;
+  4. существующий «AI-Генератор КП из голоса (Ремонт)» тоже привязан к WEBHOOK_URL: при смене туннеля его webhook нужно вернуть (переактивация workflow или вручную setWebhook с его путём и secret_token);
+  5. обновить URL MCP-сервера в `~/.config/opencode/opencode.json`.
+
+## Доступ к API n8n
+- В БД n8n есть публичный API-ключ с label `agency` (scopes включают workflow/credential/dataTable/execution, audience public-api). Использовать без вывода в Git/логи. Базовый URL: `http://127.0.0.1:5678/api/v1`, заголовок `X-N8N-API-KEY`.
+
+## Проверка
+- Dry-run через MCP `test_workflow` с pin data: 12/12 сценариев ok (полный путь заявки, идемпотентность, статусы админа, отказ не-админу); тестовые строки удалены.
+- Реальный Telegram: пользователь нажал /start — update доставлен на webhook, `lead-bot` отработал (execution 63/65/66 success): приветствие, согласие, выбор услуги «Консультация», состояние `comment` сохранено в `sessions`. Полное завершение заявки и статус-кнопки в реальном Telegram — ожидается при продолжении диалога пользователем.
+
+## Осталось
+- Google Sheets: добавить синхронизацию заявок (нужен OAuth/service-account credential Google в n8n от пользователя; таблицу создаём при подключении).
+- Скрипт `tunnel-up.sh` для автоматизации восстановления после смены URL туннеля (требует root для journalctl/пересоздания n8n).
+- После реального e2e — проверить карточку админа и кнопки «В работу»/«Закрыть».

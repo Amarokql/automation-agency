@@ -1,0 +1,94 @@
+{
+  "id": "sv0M3r0qGlvNjmxo",
+  "name": "lead-bot-error",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "07b89f80-1a4a-4218-9053-c2b8e713bfc0",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ddf6dc54-b6b2-41bf-897e-d66baec544cf",
+      "name": "Get config",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "CV596Y6eNpW0aNNE",
+          "cachedResultName": "config"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "286f7ee1-2e21-4b77-9b5d-1721543d9ec3",
+      "name": "Send error alert",
+      "webhookId": "be003358-46dc-4498-bab2-55eb65399482",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "executeOnce": true,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ (() => { const rows = $(\"Get config\").all().map(i => i.json ?? {}); const tech = rows.find(r => r.key === \"tech_chat_id\")?.value; const admin = rows.find(r => r.key === \"admin_chat_id\")?.value; return String(tech || admin || \"\").trim(); })() }}",
+        "text": "={{ (() => { const e = $(\"Error Trigger\").item.json ?? {}; const w = String(e.workflow?.name ?? \"unknown\").slice(0, 200); const n = String(e.execution?.lastNodeExecuted ?? \"unknown\").slice(0, 200); const m = String(e.execution?.error?.message ?? \"unknown error\").trim().slice(0, 300); const id = String(e.execution?.id ?? \"unknown\"); return \"⚠️ Ошибка в n8n: workflow=\" + w + \", node=\" + n + \", error=\" + m + \", execution=\" + id + \".\"; })() }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Send error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

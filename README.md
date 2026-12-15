@@ -12,5 +12,6 @@
 
 ## Структура
 - `workflows/` — экспорты n8n workflows (JSON)
-- `docs/` — документация: `architecture.md`, `architecture-request.md`, `opencode-setup.md`
+- `docs/` — документация: `architecture.md`, `architecture-request.md`, `opencode-setup.md`, `n8n-implementation.md`
+- `workflows/` — экспорты активных workflow: `lead-bot.json`, `lead-bot-sweeper.json`, `lead-bot-error.json`
 - `scripts/` — вспомогательные скрипты

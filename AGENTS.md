@@ -27,3 +27,12 @@
 - Плагины: `opencode-runtime-fallback`, `@ramtinj95/opencode-tokenscope`, `opencode-trim`; подробности — `docs/opencode-setup.md`.
 - Премиальные модели (Claude Fable 5.2 и др.) — только для одноразовых сложных задач и по согласованию; следить за балансом OpenRouter.
 - Архитектура продукта: `docs/architecture.md` (запрос — `docs/architecture-request.md`).
+
+## Ограничения от 15.12.2026 (обязательно)
+- Модели Anthropic/Claude запрещены полностью — и в OpenCode, и в прямых API-вызовах.
+- Экономный режим: рутина только на DeepSeek V4.1 Flash; премиальные модели не вызывать без острой необходимости; следить за балансом OpenRouter.
+- Telegram-бот: {{telegram_bot}} ({{telegram_bot_id}}), credential n8n «Telegram account 3» ({{credential_id}}, telegramApi); admin chat_id/user_id {{admin_user_id}}. Токены не выводить в Git/логи/сообщения.
+- НЕ трогать и НЕ переиспользовать credentials «Telegram account 2» ({{credential_id}}, бот {{bot_id}} — занят активным «AI-Генератор КП...») и «Telegram account» ({{credential_id}}). У одного бота один webhook.
+- Хранение: n8n Data Tables — основная БД (config, sessions, leads); Google Sheets — показательный слой (подключается после авторизации Google в n8n).
+- Не трогать существующие workflows «AI-Генератор КП из голоса (Ремонт)», «My workflow» и прочие credentials.
+- Автономный режим: решения принимать самостоятельно; тексты, услуги, лимиты — настраиваемые через таблицу config.

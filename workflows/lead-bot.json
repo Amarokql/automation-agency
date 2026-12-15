@@ -1,0 +1,3606 @@
+{
+  "id": "qYr10hqjC5jZGVPT",
+  "name": "lead-bot",
+  "active": true,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "02d050fe-63e2-4bd3-9c79-4332d11f2965",
+      "name": "Telegram Trigger",
+      "webhookId": "{{webhook_id}}",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        5856
+      ],
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ]
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "2b6e004f-cf96-4b1b-bff5-fe68f28301cf",
+      "name": "Normalize Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        5856
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json ?? {};\nconst u = (raw.body && raw.update_id === undefined && raw.message === undefined && raw.callback_query === undefined) ? raw.body : raw;\n\nconst update_id = String(u.update_id ?? '');\nlet event_type = 'message';\nlet msg = {};\nlet cq = null;\n\nif (u.callback_query) {\n  event_type = 'callback';\n  cq = u.callback_query || {};\n  msg = cq.message || {};\n} else if (u.message) {\n  event_type = 'message';\n  msg = u.message || {};\n} else if (u.edited_message) {\n  event_type = 'message';\n  msg = u.edited_message || {};\n}\n\nconst from = event_type === 'callback' ? (cq.from || msg.from || {}) : (msg.from || {});\nconst chat = event_type === 'callback' ? (msg.chat || cq.chat || {}) : (msg.chat || {});\n\nconst text = String(msg.text ?? '').trim();\nconst tg_username = String(from.username ?? '').replace(/^@+/, '');\n\nconst contact = msg.contact || null;\nconst contact_phone = contact && contact.phone_number ? String(contact.phone_number) : '';\nconst contact_user_id = contact && contact.user_id !== undefined && contact.user_id !== null ? String(contact.user_id) : '';\n\nconst callback_data = event_type === 'callback' ? String(cq.data ?? '') : '';\nconst callback_query_id = event_type === 'callback' ? String(cq.id ?? '') : '';\nconst callback_message_id = event_type === 'callback' ? String((cq.message && cq.message.message_id) ?? '') : '';\nconst message_id = String(msg.message_id ?? '');\n\nreturn [{\n  json: {\n    update_id,\n    event_type,\n    chat_id: String(chat.id ?? ''),\n    user_id: String(from.id ?? ''),\n    tg_username,\n    text,\n    callback_data,\n    callback_query_id,\n    callback_message_id,\n    contact_phone,\n    contact_user_id,\n    message_id\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "c7b33c43-63b4-44df-acc8-ab147be306ec",
+      "name": "Get config",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "position": [
+        448,
+        5856
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "CV596Y6eNpW0aNNE",
+          "cachedResultName": "config"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "1c76a705-c89c-4ed9-bd21-639aef24037d",
+      "name": "Get session",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        672,
+        5856
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize Update').item.json.chat_id }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1,
+        "orderBy": false
+      }
+    },
+    {
+      "id": "c44cad8f-7293-475f-8a79-2997761ef79d",
+      "name": "Decide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        5856
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const event = $('Normalize Update').first().json ?? {};\nconst configItems = $('Get config').all();\nconst sessionItems = $('Get session').all();\n\nconst cfgMap = {};\nfor (const item of configItems) {\n  const row = item && item.json ? item.json : item;\n  if (!row || row.key === undefined || row.key === null) continue;\n  cfgMap[String(row.key)] = row.value !== undefined && row.value !== null ? String(row.value) : '';\n}\n\nfunction parseNum(v, fallback) {\n  const n = Number(String(v ?? '').trim());\n  return Number.isFinite(n) ? n : fallback;\n}\n\nconst config = {\n  admin_chat_id: String(cfgMap.admin_chat_id ?? '').trim(),\n  admin_user_ids: String(cfgMap.admin_user_ids ?? '').split(',').map((s) => s.trim()).filter(Boolean),\n  tech_chat_id: String(cfgMap.tech_chat_id ?? '').trim(),\n  services: String(cfgMap.services ?? '').split('|').map((s) => s.trim()).filter((s) => s.length > 0),\n  welcome_text: String(cfgMap.welcome_text ?? ''),\n  help_text: String(cfgMap.help_text ?? ''),\n  consent_text: String(cfgMap.consent_text ?? ''),\n  thank_you_text: String(cfgMap.thank_you_text ?? ''),\n  retention_days: parseNum(cfgMap.retention_days, 180),\n  max_leads_per_day: parseNum(cfgMap.max_leads_per_day, 50),\n  sla_minutes: parseNum(cfgMap.sla_minutes, 30)\n};\n\nlet sessionRow = null;\nfor (const item of sessionItems) {\n  const row = item && item.json ? item.json : item;\n  if (row && (row.id !== undefined || row.chat_id !== undefined) && String(row.chat_id ?? '') !== '') {\n    sessionRow = row;\n    break;\n  }\n}\nconst sessionExists = !!sessionRow;\nconst sessionState = sessionRow && sessionRow.state ? String(sessionRow.state) : 'idle';\nconst sessionLeadId = sessionRow && sessionRow.lead_id !== undefined && sessionRow.lead_id !== null ? String(sessionRow.lead_id) : '';\nlet sessionData = {};\nif (sessionRow && sessionRow.data) {\n  try {\n    const parsed = JSON.parse(String(sessionRow.data));\n    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sessionData = parsed;\n  } catch (e) {\n    sessionData = {};\n  }\n}\nconst lastUpdateId = sessionRow && sessionRow.last_update_id !== undefined && sessionRow.last_update_id !== null ? String(sessionRow.last_update_id) : '';\n\nif (sessionExists && event.update_id !== '' && lastUpdateId === event.update_id) {\n  return [{ json: { route: 'ignore' } }];\n}\n\nconst nowDate = new Date();\nconst updated_at = nowDate.toISOString();\nconst expires_at = new Date(nowDate.getTime() + 24 * 60 * 60 * 1000).toISOString();\n\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nfunction sessionUpsertAction(nextState, nextData, nextLeadId) {\n  const fields = {\n    chat_id: event.chat_id,\n    state: nextState,\n    data: JSON.stringify(nextData || {}),\n    last_update_id: event.update_id,\n    lead_id: nextLeadId === undefined || nextLeadId === null ? '' : String(nextLeadId),\n    updated_at,\n    expires_at\n  };\n  return Object.assign({ type: sessionExists ? 'session_update' : 'session_insert' }, fields);\n}\n\nfunction mkSend(style, text, buttons) {\n  return {\n    type: 'tg_' + style,\n    chat_id: event.chat_id,\n    text: String(text ?? ''),\n    buttons: Array.isArray(buttons) ? buttons : []\n  };\n}\n\nfunction mkAnswer(text, show_alert) {\n  return {\n    type: 'tg_answer',\n    callback_query_id: event.callback_query_id,\n    text: String(text ?? ''),\n    show_alert: !!show_alert\n  };\n}\n\nfunction buildSummary(d) {\n  const name = d && d.name ? esc(d.name) : '—';\n  const phone = d && d.phone ? esc(d.phone) : '—';\n  const service = d && d.service ? esc(d.service) : '—';\n  const comment = d && d.comment !== undefined && d.comment !== null && String(d.comment).trim() !== '' ? esc(d.comment) : '—';\n  return '📋 Проверьте данные:\\nИмя: ' + name + '\\nТелефон: ' + phone + '\\nУслуга: ' + service + '\\nКомментарий: ' + comment;\n}\n\nconst consentButtons = [\n  { text: 'Согласен', callback_data: 'consent:yes' },\n  { text: 'Отказаться', callback_data: 'consent:no' }\n];\nconst confirmButtons = [\n  { text: 'Отправить', callback_data: 'confirm:send' },\n  { text: 'Исправить', callback_data: 'confirm:edit' },\n  { text: 'Отмена', callback_data: 'confirm:cancel' }\n];\nconst editButtons = [\n  { text: 'Имя', callback_data: 'edit:name' },\n  { text: 'Телефон', callback_data: 'edit:phone' },\n  { text: 'Комментарий', callback_data: 'edit:comment' },\n  { text: 'Назад', callback_data: 'confirm:back' }\n];\nconst skipCommentButtons = [\n  { text: 'Пропустить', callback_data: 'skip:comment' }\n];\n\nfunction servicesSendAction() {\n  const allButtons = config.services.map((s, i) => ({ text: s, callback_data: 'svc:' + i }));\n  const buttons = allButtons.slice(0, 10);\n  if (buttons.length === 0) {\n    return mkSend('plain', 'Выберите услугу:', []);\n  }\n  return mkSend('services_' + buttons.length, 'Выберите услугу:', buttons);\n}\n\nfunction staleCallbackAction() {\n  return mkAnswer('Кнопка устарела, нажмите /start', false);\n}\n\nfunction actionsResult(actions) {\n  return [{\n    json: {\n      route: 'actions',\n      event,\n      config,\n      session: { exists: sessionExists, state: sessionState, data: sessionData, lead_id: sessionLeadId },\n      actions\n    }\n  }];\n}\n\nfunction validName(s) {\n  const t = String(s ?? '').trim();\n  if (t.length < 2 || t.length > 60) return false;\n  return /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё '\\-]{1,59}$/.test(t);\n}\n\nfunction normalizePhone(raw) {\n  const digits = String(raw ?? '').replace(/\\D/g, '');\n  if (digits.length === 11 && digits[0] === '8') return '+7' + digits.slice(1);\n  if (digits.length === 10) return '+7' + digits;\n  if (digits.length === 11 && digits[0] === '7') return '+' + digits;\n  return '';\n}\n\nfunction validatePhoneInput(ev) {\n  if (ev.contact_phone) {\n    if (String(ev.contact_user_id) !== String(ev.user_id)) {\n      return { ok: false, error: 'Отправьте свой собственный номер.' };\n    }\n    const p = normalizePhone(ev.contact_phone);\n    if (!p) return { ok: false, error: 'Неверный формат телефона. Пример: +7 912 345-67-89.' };\n    return { ok: true, phone: p };\n  }\n  const p = normalizePhone(ev.text);\n  if (!p) return { ok: false, error: 'Неверный формат телефона. Пример: +7 912 345-67-89.' };\n  return { ok: true, phone: p };\n}\n\nconst isMessage = event.event_type === 'message';\nconst rawText = String(event.text ?? '');\nconst firstToken = rawText.split(/\\s+/)[0] || '';\nconst command = firstToken.startsWith('/') ? firstToken.split('@')[0] : '';\n\nif (isMessage && (command === '/start' || command === '/cancel' || command === '/help')) {\n  if (command === '/start') {\n    const actions = [];\n    actions.push(sessionUpsertAction('consent', {}, ''));\n    const text = [config.welcome_text, config.consent_text].filter((s) => String(s).trim() !== '').join('\\n\\n');\n    actions.push(mkSend('consent', text, consentButtons));\n    return actionsResult(actions);\n  }\n  if (command === '/cancel') {\n    const actions = [];\n    if (sessionExists) actions.push({ type: 'session_delete', chat_id: event.chat_id });\n    actions.push(mkSend('plain', 'Заявка отменена. Чтобы начать заново — /start.', []));\n    return actionsResult(actions);\n  }\n  if (command === '/help') {\n    const actions = [];\n    actions.push(sessionUpsertAction(\n      sessionExists ? sessionState : 'idle',\n      sessionExists ? sessionData : {},\n      sessionExists ? sessionLeadId : ''\n    ));\n    actions.push(mkSend('plain', config.help_text, []));\n    return actionsResult(actions);\n  }\n}\n\nif (event.event_type === 'callback') {\n  const cb = String(event.callback_data ?? '');\n\n  if (cb.startsWith('st:in_progress:') || cb.startsWith('st:closed:')) {\n    let new_status = 'in_progress';\n    let leadId = '';\n    if (cb.startsWith('st:in_progress:')) {\n      new_status = 'in_progress';\n      leadId = cb.slice('st:in_progress:'.length);\n    } else {\n      new_status = 'closed';\n      leadId = cb.slice('st:closed:'.length);\n    }\n    const isAdmin = config.admin_user_ids.includes(String(event.user_id));\n    if (!isAdmin) {\n      return actionsResult([mkAnswer('Нет прав', true)]);\n    }\n    return [{\n      json: {\n        route: 'admin_status',\n        event,\n        config,\n        admin: {\n          lead_id: leadId,\n          new_status,\n          user_id: String(event.user_id),\n          callback_query_id: event.callback_query_id,\n          callback_message_id: event.callback_message_id,\n          admin_chat_id: config.admin_chat_id\n        }\n      }\n    }];\n  }\n\n  if (cb === 'consent:yes') {\n    if (sessionState !== 'consent') return actionsResult([staleCallbackAction()]);\n    const actions = [];\n    actions.push(sessionUpsertAction('service', {}, sessionLeadId));\n    actions.push(mkAnswer('Выберите услугу', false));\n    actions.push(servicesSendAction());\n    return actionsResult(actions);\n  }\n\n  if (cb === 'consent:no') {\n    const actions = [];\n    if (sessionExists) actions.push({ type: 'session_delete', chat_id: event.chat_id });\n    actions.push(mkAnswer('Отменено', false));\n    actions.push(mkSend('plain', 'Хорошо, заявка не создана. Если передумаете — /start.', []));\n    return actionsResult(actions);\n  }\n\n  if (cb.startsWith('svc:')) {\n    if (sessionState !== 'service') return actionsResult([staleCallbackAction()]);\n    const idx = Number(cb.slice(4));\n    const service = Number.isInteger(idx) && idx >= 0 && idx < config.services.length ? config.services[idx] : null;\n    if (service === null) return actionsResult([mkAnswer('Кнопка устарела, нажмите /start', false)]);\n    const actions = [];\n    if (service === 'Другое') {\n      actions.push(sessionUpsertAction('service_other', sessionData, sessionLeadId));\n      actions.push(mkAnswer('Другое', false));\n      actions.push(mkSend('plain', 'Напишите, какая услуга вас интересует (от 2 до 200 символов).', []));\n    } else {\n      const nextData = Object.assign({}, sessionData, { service });\n      actions.push(sessionUpsertAction('comment', nextData, sessionLeadId));\n      actions.push(mkAnswer('Выбрано', false));\n      actions.push(mkSend('skip_comment', 'Добавьте комментарий или нажмите «Пропустить».', skipCommentButtons));\n    }\n    return actionsResult(actions);\n  }\n\n  if (cb === 'skip:comment') {\n    if (sessionState !== 'comment') return actionsResult([staleCallbackAction()]);\n    const nextData = Object.assign({}, sessionData, { comment: '' });\n    const actions = [];\n    actions.push(sessionUpsertAction('name', nextData, sessionLeadId));\n    actions.push(mkAnswer('Пропущено', false));\n    actions.push(mkSend('plain', 'Как вас зовут? (от 2 до 60 символов)', []));\n    return actionsResult(actions);\n  }\n\n  if (cb === 'confirm:send') {\n    if (sessionState === 'confirm' && sessionExists) {\n      return [{\n        json: {\n          route: 'confirm_send',\n          event,\n          config,\n          session: { exists: sessionExists, state: sessionState, data: sessionData, lead_id: sessionLeadId }\n        }\n      }];\n    }\n    if (!sessionExists || sessionState === 'idle') {\n      const actions = [];\n      actions.push(sessionUpsertAction('idle', sessionExists ? sessionData : {}, sessionExists ? sessionLeadId : ''));\n      actions.push(mkSend('plain', 'Чтобы оставить заявку, нажмите /start.', []));\n      actions.push(mkAnswer('Заявка уже отправлена', false));\n      return actionsResult(actions);\n    }\n    return actionsResult([staleCallbackAction()]);\n  }\n\n  if (cb === 'confirm:edit') {\n    if (sessionState !== 'confirm') return actionsResult([staleCallbackAction()]);\n    const actions = [];\n    actions.push(sessionUpsertAction('confirm', sessionData, sessionLeadId));\n    actions.push(mkAnswer('Что изменить?', false));\n    actions.push(mkSend('edit_menu', 'Что изменить?', editButtons));\n    return actionsResult(actions);\n  }\n\n  if (cb === 'edit:name' || cb === 'edit:phone' || cb === 'edit:comment') {\n    if (sessionState !== 'confirm') return actionsResult([staleCallbackAction()]);\n    const field = cb.slice('edit:'.length);\n    const actions = [];\n    actions.push(sessionUpsertAction('edit_' + field, sessionData, sessionLeadId));\n    actions.push(mkAnswer('Введите новое значение', false));\n    if (field === 'name') actions.push(mkSend('plain', 'Введите новое имя', []));\n    else if (field === 'phone') actions.push(mkSend('phone_request', 'Отправьте новый телефон кнопкой или текстом', []));\n    else actions.push(mkSend('plain', 'Введите новый комментарий или отправьте «Пропустить»', []));\n    return actionsResult(actions);\n  }\n\n  if (cb === 'confirm:back') {\n    if (sessionState !== 'confirm') return actionsResult([staleCallbackAction()]);\n    const actions = [];\n    actions.push(sessionUpsertAction('confirm', sessionData, sessionLeadId));\n    actions.push(mkAnswer('Назад', false));\n    actions.push(mkSend('confirm_summary', buildSummary(sessionData), confirmButtons));\n    return actionsResult(actions);\n  }\n\n  if (cb === 'confirm:cancel') {\n    const actions = [];\n    if (sessionExists) actions.push({ type: 'session_delete', chat_id: event.chat_id });\n    actions.push(mkAnswer('Отменено', false));\n    actions.push(mkSend('plain', 'Заявка отменена.', []));\n    return actionsResult(actions);\n  }\n\n  return actionsResult([staleCallbackAction()]);\n}\n\nconst state = sessionExists ? sessionState : 'idle';\nconst text = String(event.text ?? '');\nconst isNonText = text === '' && !event.contact_phone;\n\nif (state === 'idle') {\n  const actions = [];\n  actions.push(sessionUpsertAction('idle', sessionExists ? sessionData : {}, sessionExists ? sessionLeadId : ''));\n  actions.push(mkSend('plain', 'Чтобы оставить заявку, нажмите /start.', []));\n  return actionsResult(actions);\n}\n\nconst textStates = ['service_other', 'comment', 'name', 'phone', 'edit_name', 'edit_phone', 'edit_comment', 'consent', 'service', 'confirm'];\nif (isNonText && textStates.includes(state)) {\n  const actions = [];\n  actions.push(sessionUpsertAction(state, sessionData, sessionLeadId));\n  actions.push(mkSend('plain', 'Пожалуйста, отправьте текст.', []));\n  return actionsResult(actions);\n}\n\nif (state === 'service_other') {\n  if (text.length >= 2 && text.length <= 200) {\n    const nextData = Object.assign({}, sessionData, { service: 'Другое: ' + text });\n    const actions = [];\n    actions.push(sessionUpsertAction('comment', nextData, sessionLeadId));\n    actions.push(mkSend('skip_comment', 'Добавьте комментарий или нажмите «Пропустить».', skipCommentButtons));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('service_other', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', 'Введите от 2 до 200 символов.', []));\n  return actionsResult(actions);\n}\n\nif (state === 'comment') {\n  if (text === 'Пропустить') {\n    const nextData = Object.assign({}, sessionData, { comment: '' });\n    const actions = [];\n    actions.push(sessionUpsertAction('name', nextData, sessionLeadId));\n    actions.push(mkSend('plain', 'Как вас зовут? (от 2 до 60 символов)', []));\n    return actionsResult(actions);\n  }\n  if (text.length <= 500) {\n    const nextData = Object.assign({}, sessionData, { comment: text });\n    const actions = [];\n    actions.push(sessionUpsertAction('name', nextData, sessionLeadId));\n    actions.push(mkSend('plain', 'Как вас зовут? (от 2 до 60 символов)', []));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('comment', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', 'Комментарий не длиннее 500 символов.', []));\n  return actionsResult(actions);\n}\n\nif (state === 'name') {\n  if (validName(text)) {\n    const nextData = Object.assign({}, sessionData, { name: text.trim() });\n    const actions = [];\n    actions.push(sessionUpsertAction('phone', nextData, sessionLeadId));\n    actions.push(mkSend('phone_request', 'Отправьте номер телефона кнопкой ниже или введите вручную (например +7 912 345-67-89).', []));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('name', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', 'Введите имя буквами (от 2 до 60 символов).', []));\n  return actionsResult(actions);\n}\n\nif (state === 'phone') {\n  const res = validatePhoneInput(event);\n  if (res.ok) {\n    const nextData = Object.assign({}, sessionData, { phone: res.phone });\n    const actions = [];\n    actions.push(sessionUpsertAction('confirm', nextData, sessionLeadId));\n    actions.push(mkSend('remove_keyboard', 'Телефон сохранён.', []));\n    actions.push(mkSend('confirm_summary', buildSummary(nextData), confirmButtons));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('phone', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', res.error, []));\n  return actionsResult(actions);\n}\n\nif (state === 'edit_name') {\n  if (validName(text)) {\n    const nextData = Object.assign({}, sessionData, { name: text.trim() });\n    const actions = [];\n    actions.push(sessionUpsertAction('confirm', nextData, sessionLeadId));\n    actions.push(mkSend('confirm_summary', buildSummary(nextData), confirmButtons));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('edit_name', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', 'Введите имя буквами (от 2 до 60 символов).', []));\n  return actionsResult(actions);\n}\n\nif (state === 'edit_phone') {\n  const res = validatePhoneInput(event);\n  if (res.ok) {\n    const nextData = Object.assign({}, sessionData, { phone: res.phone });\n    const actions = [];\n    actions.push(sessionUpsertAction('confirm', nextData, sessionLeadId));\n    actions.push(mkSend('remove_keyboard', 'Телефон сохранён.', []));\n    actions.push(mkSend('confirm_summary', buildSummary(nextData), confirmButtons));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('edit_phone', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', res.error, []));\n  return actionsResult(actions);\n}\n\nif (state === 'edit_comment') {\n  let ok = false;\n  let nextData = sessionData;\n  if (text === 'Пропустить') {\n    ok = true;\n    nextData = Object.assign({}, sessionData, { comment: '' });\n  } else if (text.length <= 500) {\n    ok = true;\n    nextData = Object.assign({}, sessionData, { comment: text });\n  }\n  if (ok) {\n    const actions = [];\n    actions.push(sessionUpsertAction('confirm', nextData, sessionLeadId));\n    actions.push(mkSend('confirm_summary', buildSummary(nextData), confirmButtons));\n    return actionsResult(actions);\n  }\n  const actions = [];\n  actions.push(sessionUpsertAction('edit_comment', sessionData, sessionLeadId));\n  actions.push(mkSend('plain', 'Комментарий не длиннее 500 символов.', []));\n  return actionsResult(actions);\n}\n\nif (state === 'consent') {\n  const actions = [];\n  actions.push(sessionUpsertAction('consent', sessionData, sessionLeadId));\n  const t = [config.welcome_text, config.consent_text].filter((s) => String(s).trim() !== '').join('\\n\\n');\n  actions.push(mkSend('consent', t, consentButtons));\n  return actionsResult(actions);\n}\n\nif (state === 'service') {\n  const actions = [];\n  actions.push(sessionUpsertAction('service', sessionData, sessionLeadId));\n  actions.push(servicesSendAction());\n  return actionsResult(actions);\n}\n\nif (state === 'confirm') {\n  const actions = [];\n  actions.push(sessionUpsertAction('confirm', sessionData, sessionLeadId));\n  actions.push(mkSend('confirm_summary', buildSummary(sessionData), confirmButtons));\n  return actionsResult(actions);\n}\n\nconst actions = [];\nactions.push(sessionUpsertAction('idle', {}, ''));\nactions.push(mkSend('plain', 'Чтобы оставить заявку, нажмите /start.', []));\nreturn actionsResult(actions);\n"
+      }
+    },
+    {
+      "id": "5a39b7ab-28b2-4b82-8cd4-77666df01b34",
+      "name": "Route by decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        5808
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "actions",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "actions"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "confirm_send",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "confirm_send"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "admin_status",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "admin_status"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "ignore",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "ignore"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Unknown route"
+        }
+      }
+    },
+    {
+      "id": "9fbcd236-f8df-4696-9101-f3549c893f01",
+      "name": "Expand actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        3776
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const src = $input.first().json ?? {};\nconst actions = Array.isArray(src.actions) ? src.actions : [];\nreturn actions.map((action) => ({ json: action }));\n"
+      }
+    },
+    {
+      "id": "5d70faa3-d445-4675-9fde-b0cf350a5b85",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b5d34fcd-f127-464f-8bee-9aadbdd78a07",
+      "name": "Switch action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1792,
+        192
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "session_insert",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "session_insert"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "session_update",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "session_update"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "session_delete",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "session_delete"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_answer",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_answer"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_plain",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_plain"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_consent",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_consent"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_skip_comment",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_skip_comment"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_confirm_summary",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_confirm_summary"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_edit_menu",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_edit_menu"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_phone_request",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_phone_request"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_remove_keyboard",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_remove_keyboard"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_1",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_1"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_2",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_2"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_3",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_3"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_4",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_4"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_5",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_5"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_6",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_6"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_7",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_7"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_8",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_8"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_9",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_9"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "tg_services_10",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "tg_services_10"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Unknown action"
+        }
+      }
+    },
+    {
+      "id": "2b20c6a6-81ad-44f4-8bb6-c3a0eaa2e7f5",
+      "name": "Insert session",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        576
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "state": "={{ $json.state }}",
+            "data": "={{ $json.data }}",
+            "last_update_id": "={{ $json.last_update_id }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "expires_at": "={{ $json.expires_at }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "03e8eb75-9e8f-448c-bc84-b4920b9699dd",
+      "name": "Process actions",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        3776
+      ],
+      "parameters": {
+        "batchSize": 1
+      }
+    },
+    {
+      "id": "b6993323-b5c8-47e1-80ba-adff9e0525e7",
+      "name": "Update session",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        768
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "={{ $json.state }}",
+            "data": "={{ $json.data }}",
+            "last_update_id": "={{ $json.last_update_id }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "expires_at": "={{ $json.expires_at }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "8a3da465-53f1-4476-a733-7d52d494f10f",
+      "name": "Delete session",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        960
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.chat_id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4686c76b-1683-46c4-8c90-02711d914a37",
+      "name": "Answer callback",
+      "webhookId": "6a2d5c84-6288-478c-89f5-ab34a5b9e78c",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        1152
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $json.callback_query_id }}",
+        "additionalFields": {
+          "text": "={{ $json.text }}",
+          "show_alert": "={{ $json.show_alert }}"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "d98dc4f0-70cd-439d-a6ed-41e77ea8f5f9",
+      "name": "Send plain message",
+      "webhookId": "0dff5576-aeaa-4752-8228-e72cd6cd5a30",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        1344
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "5ec9bc64-ff0d-4db1-b9e9-67f49ed1397a",
+      "name": "Send consent menu",
+      "webhookId": "111712fe-a021-436a-b1f0-15ea01ca0d09",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        1536
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Согласен",
+                    "additionalFields": {
+                      "callback_data": "consent:yes"
+                    }
+                  },
+                  {
+                    "text": "Отказаться",
+                    "additionalFields": {
+                      "callback_data": "consent:no"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "f1986af8-3a5b-4567-b355-4911e4c6a5e9",
+      "name": "Send comment prompt",
+      "webhookId": "ffced57d-0b65-4165-a74c-1bbb518579f1",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        1728
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Пропустить",
+                    "additionalFields": {
+                      "callback_data": "skip:comment"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "3ba64772-7a91-4921-830a-1bddc293bd99",
+      "name": "Send confirm summary",
+      "webhookId": "8e0c4af9-d92f-4b62-af0f-2c9b7aa73cc5",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        1920
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Отправить",
+                    "additionalFields": {
+                      "callback_data": "confirm:send"
+                    }
+                  },
+                  {
+                    "text": "Исправить",
+                    "additionalFields": {
+                      "callback_data": "confirm:edit"
+                    }
+                  },
+                  {
+                    "text": "Отмена",
+                    "additionalFields": {
+                      "callback_data": "confirm:cancel"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "734811a2-c3c8-4606-ae9c-20fcc522b568",
+      "name": "Send edit menu",
+      "webhookId": "ceade56d-57e4-4025-8e62-242d6d056ab1",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        2112
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Имя",
+                    "additionalFields": {
+                      "callback_data": "edit:name"
+                    }
+                  },
+                  {
+                    "text": "Телефон",
+                    "additionalFields": {
+                      "callback_data": "edit:phone"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Комментарий",
+                    "additionalFields": {
+                      "callback_data": "edit:comment"
+                    }
+                  },
+                  {
+                    "text": "Назад",
+                    "additionalFields": {
+                      "callback_data": "confirm:back"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "ef116a43-f6f1-41c4-b460-dae31b1a293f",
+      "name": "Send phone request",
+      "webhookId": "85f05e22-9ceb-4dda-aebe-450ad64ec821",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        2304
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Отправить мой номер",
+                    "additionalFields": {
+                      "request_contact": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "6bf366df-135e-4078-bad3-7f8b84253a2b",
+      "name": "Remove phone keyboard",
+      "webhookId": "dd3ff267-9ec3-4e8f-a5b7-803613daac35",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        2496
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "replyKeyboardRemove",
+        "replyKeyboardRemove": {
+          "remove_keyboard": true
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "798cd0f0-f126-4fc8-904e-ac4b40709b52",
+      "name": "Send services 1",
+      "webhookId": "e7b3bd1c-a7aa-420e-a68f-2b55011c414c",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        2688
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "78eed39e-849f-4a7a-b17b-77ee69754e12",
+      "name": "Send services 2",
+      "webhookId": "bda2d9c6-b99e-4ca9-9c24-2f571b56b706",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        2880
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "6aa1007c-9632-4791-a7da-7b4431be8bb7",
+      "name": "Send services 3",
+      "webhookId": "7993016a-c02b-45b1-a0b8-7cca356482b9",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        3072
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "d643fe7d-15e9-4120-98de-3607e96faecd",
+      "name": "Send services 4",
+      "webhookId": "193b0f1b-609d-4930-b0c3-5f068604a4c9",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        3264
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "a2d6cffb-7fb4-4fe4-b5b7-84f07e0faaa9",
+      "name": "Send services 5",
+      "webhookId": "ac41dca4-e10a-42c0-91f4-c5093efc01bf",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        3456
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "4b6feb23-2f9a-486b-8366-1e0a91138ff8",
+      "name": "Send services 6",
+      "webhookId": "6f384821-b4fa-4334-834a-723ddd6f2118",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        3648
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[5].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "9d75220f-2c8c-4d5f-b886-3f2b41041158",
+      "name": "Send services 7",
+      "webhookId": "63cec68c-7cfd-423e-92f4-07a20cec2ac6",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        3840
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[5].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "a85e0eae-d5d6-4adb-952d-0ed3e6b44281",
+      "name": "Send services 8",
+      "webhookId": "43935628-df36-4645-a99f-9013ec45429c",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        4032
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[5].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[7].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "a0f10f5f-c3f3-488a-aabc-00d22326c9ce",
+      "name": "Send services 9",
+      "webhookId": "d00efec3-4b5c-4aa6-a432-ccf60f6bdae0",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        4224
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[5].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[7].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[8].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "10f52947-f701-45b6-9f26-9b405d6f9e24",
+      "name": "Send services 10",
+      "webhookId": "4edecbcb-3032-4766-91a8-67d52afe1fcb",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        4416
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[5].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[7].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[8].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[9].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[9].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "ed79f1a3-2996-45c2-b436-a5a1379a0336",
+      "name": "Skip unknown action",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        4608
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b62fe47d-b6ca-43b7-8e36-5a9d59093f1f",
+      "name": "Get chat leads",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1344,
+        5696
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Decide').item.json.event.chat_id }}"
+            }
+          ]
+        },
+        "returnAll": true,
+        "orderBy": false
+      }
+    },
+    {
+      "id": "a919de6f-ae1a-4e97-a1b4-bf1fde09a68d",
+      "name": "Confirm send logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        5696
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const dec = $('Decide').first().json ?? {};\nconst event = dec.event ?? {};\nconst config = dec.config ?? {};\nconst session = dec.session ?? {};\nconst d = session.data && typeof session.data === 'object' && !Array.isArray(session.data) ? session.data : {};\n\nconst rows = $('Get chat leads').all().map((item) => item.json ?? {});\n\nconst nowDate = new Date();\nconst created_at = nowDate.toISOString();\nconst updated_at = created_at;\nconst expires_at = new Date(nowDate.getTime() + 24 * 60 * 60 * 1000).toISOString();\nconst todayPrefix = created_at.slice(0, 10);\nconst chatId = String(event.chat_id ?? '');\n\nconst count = rows.filter((r) =>\n  r &&\n  String(r.chat_id ?? '') === chatId &&\n  String(r.created_at ?? '').startsWith(todayPrefix)\n).length;\nconst maxParsed = Number(config.max_leads_per_day);\nconst maxLeads = Number.isFinite(maxParsed) ? maxParsed : 50;\nconst limitExceeded = count >= maxLeads;\n\nif (limitExceeded) {\n  return [{\n    json: {\n      limit_exceeded: true,\n      chat_id: chatId,\n      state: 'idle',\n      data: '{}',\n      lead_id: session.lead_id ? String(session.lead_id) : '',\n      last_update_id: String(event.update_id ?? ''),\n      updated_at,\n      expires_at,\n      callback_query_id: String(event.callback_query_id ?? ''),\n      user_message: 'Достигнут дневной лимит заявок. Попробуйте завтра.'\n    }\n  }];\n}\n\nfunction random4() {\n  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';\n  let s = '';\n  for (let i = 0; i < 4; i++) {\n    s += chars[Math.floor(Math.random() * chars.length)];\n  }\n  return s;\n}\n\nconst lead_id = 'L-' + todayPrefix.replace(/-/g, '') + '-' + random4();\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst name = d.name !== undefined && d.name !== null ? String(d.name) : '';\nconst phone = d.phone !== undefined && d.phone !== null ? String(d.phone) : '';\nconst service = d.service !== undefined && d.service !== null ? String(d.service) : '';\nconst comment = d.comment !== undefined && d.comment !== null ? String(d.comment) : '';\nconst tg_username = String(event.tg_username ?? '').replace(/^@+/, '');\n\nconst rawThank = String(config.thank_you_text ?? '').replace(/\\{lead_id\\}/g, lead_id);\nconst thank_you_text = esc(rawThank);\n\nconst commentCard = comment.trim() !== '' ? esc(comment) : '—';\nconst tgCard = tg_username !== '' ? '@' + esc(tg_username) : '—';\nconst admin_card_text = '🆕 Заявка ' + esc(lead_id) + '\\n' +\n  'Услуга: ' + (service ? esc(service) : '—') + '\\n' +\n  'Комментарий: ' + commentCard + '\\n' +\n  'Имя: ' + (name ? esc(name) : '—') + '\\n' +\n  'Телефон: ' + (phone ? esc(phone) : '—') + '\\n' +\n  'Telegram: ' + tgCard + '\\n' +\n  'Создана: ' + esc(created_at);\n\nreturn [{\n  json: {\n    limit_exceeded: false,\n    lead_id,\n    created_at,\n    chat_id: chatId,\n    tg_username,\n    name,\n    phone,\n    service,\n    comment,\n    consent: 'true',\n    status: 'new',\n    admin_notified: 'false',\n    admin_message_id: '',\n    assigned_to: '',\n    closed_at: '',\n    is_test: 'false',\n    admin_chat_id: String(config.admin_chat_id ?? '').trim(),\n    thank_you_text,\n    admin_card_text,\n    update_id: String(event.update_id ?? ''),\n    last_update_id: String(event.update_id ?? ''),\n    updated_at,\n    expires_at,\n    state: 'idle',\n    data: '{}',\n    callback_query_id: String(event.callback_query_id ?? '')\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "8fd7bb40-240a-46aa-8e71-2833081773be",
+      "name": "Limit exceeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1792,
+        5696
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.limit_exceeded) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c0b75d71-ecc8-4f79-8d7a-1587156eab4c",
+      "name": "Update session limit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        5568
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Confirm send logic').item.json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "idle",
+            "data": "{}",
+            "lead_id": "={{ $('Confirm send logic').item.json.lead_id }}",
+            "last_update_id": "={{ $('Confirm send logic').item.json.last_update_id }}",
+            "updated_at": "={{ $('Confirm send logic').item.json.updated_at }}",
+            "expires_at": "={{ $('Confirm send logic').item.json.expires_at }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "8c6568cc-4b02-4e58-a0f6-b325fa6e7cdc",
+      "name": "Send limit message",
+      "webhookId": "4e766f5c-495b-45cc-988d-01eb8ea7d1af",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2240,
+        5568
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Confirm send logic').item.json.chat_id }}",
+        "text": "={{ $('Confirm send logic').item.json.user_message }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "57b61f52-fe8f-4bb0-9106-82b7e99c0669",
+      "name": "Answer limit callback",
+      "webhookId": "3969498f-365d-4a56-838b-107361e721cb",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2464,
+        5568
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $('Confirm send logic').item.json.callback_query_id }}",
+        "additionalFields": {
+          "text": "Лимит",
+          "show_alert": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "129ebdb2-685e-404e-b6d3-eb50d2511f2a",
+      "name": "Insert lead",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        5760
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Confirm send logic').item.json.lead_id }}",
+            "created_at": "={{ $('Confirm send logic').item.json.created_at }}",
+            "chat_id": "={{ $('Confirm send logic').item.json.chat_id }}",
+            "tg_username": "={{ $('Confirm send logic').item.json.tg_username }}",
+            "name": "={{ $('Confirm send logic').item.json.name }}",
+            "phone": "={{ $('Confirm send logic').item.json.phone }}",
+            "service": "={{ $('Confirm send logic').item.json.service }}",
+            "comment": "={{ $('Confirm send logic').item.json.comment }}",
+            "consent": "true",
+            "status": "new",
+            "admin_notified": "false",
+            "admin_message_id": "",
+            "assigned_to": "",
+            "closed_at": "",
+            "is_test": "false"
+          }
+        }
+      }
+    },
+    {
+      "id": "4203a43c-80a8-4cc6-b7da-7662c1fbf671",
+      "name": "Update session sent",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        5760
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YHd8oZIIf4g2FLhG",
+          "cachedResultName": "sessions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Confirm send logic').item.json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "idle",
+            "data": "{}",
+            "lead_id": "={{ $('Confirm send logic').item.json.lead_id }}",
+            "last_update_id": "={{ $('Confirm send logic').item.json.last_update_id }}",
+            "updated_at": "={{ $('Confirm send logic').item.json.updated_at }}",
+            "expires_at": "={{ $('Confirm send logic').item.json.expires_at }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "58a96998-e7a3-4fb5-8b17-fd66e398ab96",
+      "name": "Send thank you",
+      "webhookId": "ad91ad4c-7434-4e2e-ab6b-6bea99f3a438",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2464,
+        5760
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Confirm send logic').item.json.chat_id }}",
+        "text": "={{ $('Confirm send logic').item.json.thank_you_text }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "ae56496b-84d6-47f2-afa0-611daefd05db",
+      "name": "Send admin card",
+      "webhookId": "7b7353f3-99c0-40e7-98ef-223f086b838a",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "position": [
+        2688,
+        5760
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Confirm send logic').item.json.admin_chat_id }}",
+        "text": "={{ $('Confirm send logic').item.json.admin_card_text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "В работу",
+                    "additionalFields": {
+                      "callback_data": "=st:in_progress:{{ $('Confirm send logic').item.json.lead_id }}"
+                    }
+                  },
+                  {
+                    "text": "Закрыть",
+                    "additionalFields": {
+                      "callback_data": "=st:closed:{{ $('Confirm send logic').item.json.lead_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "3d2b4e4f-ecc1-42fc-9df8-dbe12c4bc63f",
+      "name": "Update lead notified",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        5696
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Confirm send logic').item.json.lead_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "admin_notified": "true",
+            "admin_message_id": "={{ String($('Send admin card').item.json.result?.message_id ?? '') }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "dcf703b2-c76e-4b79-b0fa-5e7fab04722c",
+      "name": "Answer sent callback",
+      "webhookId": "e7d694f9-9687-4164-a920-3dfe03ea479d",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        3136,
+        5760
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $('Confirm send logic').item.json.callback_query_id }}",
+        "additionalFields": {
+          "text": "Отправлено",
+          "show_alert": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "4fa42173-7708-46cd-9b96-3f51d8c59deb",
+      "name": "Get lead",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1344,
+        6080
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Decide').item.json.admin.lead_id }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1,
+        "orderBy": false
+      }
+    },
+    {
+      "id": "73a1730b-1d59-4e19-8994-16e3b7ea07d6",
+      "name": "Build admin card",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        6080
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const dec = $('Decide').first().json ?? {};\nconst admin = dec.admin ?? {};\nconst rows = $('Get lead').all().map((item) => item.json ?? {});\nconst lead = rows.find((r) => r && String(r.lead_id ?? '') === String(admin.lead_id ?? '')) || null;\n\nif (!lead) {\n  return [{\n    json: {\n      found: false,\n      callback_query_id: String(admin.callback_query_id ?? ''),\n      lead_id: String(admin.lead_id ?? '')\n    }\n  }];\n}\n\nconst nowIso = new Date().toISOString();\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst comment = lead.comment !== undefined && lead.comment !== null && String(lead.comment).trim() !== '' ? esc(lead.comment) : '—';\nconst tgRaw = lead.tg_username !== undefined && lead.tg_username !== null ? String(lead.tg_username).replace(/^@+/, '') : '';\nconst tg = tgRaw !== '' ? '@' + esc(tgRaw) : '—';\nconst statusLabel = admin.new_status === 'closed' ? 'Закрыта' : 'В работе';\n\nconst updated_card_text = [\n  '🆕 Заявка ' + esc(lead.lead_id ?? '—'),\n  'Услуга: ' + (lead.service ? esc(lead.service) : '—'),\n  'Комментарий: ' + comment,\n  'Имя: ' + (lead.name ? esc(lead.name) : '—'),\n  'Телефон: ' + (lead.phone ? esc(lead.phone) : '—'),\n  'Telegram: ' + tg,\n  'Создана: ' + (lead.created_at ? esc(lead.created_at) : '—'),\n  'Статус: ' + statusLabel\n].join('\\n');\n\nconst prevAssigned = lead.assigned_to !== undefined && lead.assigned_to !== null ? String(lead.assigned_to) : '';\nconst prevClosed = lead.closed_at !== undefined && lead.closed_at !== null ? String(lead.closed_at) : '';\n\nreturn [{\n  json: {\n    found: true,\n    lead_id: String(lead.lead_id ?? ''),\n    new_status: String(admin.new_status ?? ''),\n    user_id: String(admin.user_id ?? ''),\n    callback_query_id: String(admin.callback_query_id ?? ''),\n    callback_message_id: String(admin.callback_message_id ?? ''),\n    admin_chat_id: String(admin.admin_chat_id ?? (dec.config && dec.config.admin_chat_id) ?? '').trim(),\n    updated_card_text,\n    assigned_to: admin.new_status === 'in_progress' ? String(admin.user_id ?? '') : prevAssigned,\n    closed_at: admin.new_status === 'closed' ? nowIso : prevClosed\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "3bb0c68d-487b-4852-b206-3ebd52ef73ec",
+      "name": "Lead found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1792,
+        6080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.found) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "499c56ef-9153-4dd0-b206-79b7bcec6d96",
+      "name": "Update lead status",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        5952
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build admin card').item.json.lead_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $('Build admin card').item.json.new_status }}",
+            "assigned_to": "={{ $('Build admin card').item.json.assigned_to }}",
+            "closed_at": "={{ $('Build admin card').item.json.closed_at }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "a9a8dd85-4260-4739-946c-c2c410757b3d",
+      "name": "Answer admin callback",
+      "webhookId": "97dd9b8d-02f4-43e8-a4e1-2797df93a469",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2240,
+        5952
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $('Build admin card').item.json.callback_query_id }}",
+        "additionalFields": {
+          "text": "Статус обновлён",
+          "show_alert": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "9c1df886-7e47-4c02-9f9d-2885ead61450",
+      "name": "Edit admin card",
+      "webhookId": "e5f86380-281f-45b2-8839-d2b640f17121",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        2464,
+        5952
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "editMessageText",
+        "messageType": "message",
+        "chatId": "={{ $('Build admin card').item.json.admin_chat_id }}",
+        "messageId": "={{ $('Build admin card').item.json.callback_message_id }}",
+        "text": "={{ $('Build admin card').item.json.updated_card_text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "В работу",
+                    "additionalFields": {
+                      "callback_data": "=st:in_progress:{{ $('Build admin card').item.json.lead_id }}"
+                    }
+                  },
+                  {
+                    "text": "Закрыть",
+                    "additionalFields": {
+                      "callback_data": "=st:closed:{{ $('Build admin card').item.json.lead_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "id": "7a5996f0-1ca2-4fe1-8e2b-152f0819ca21",
+      "name": "Answer missing lead",
+      "webhookId": "1c78d916-30f3-42fd-ada1-a9b9cd442d11",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        2016,
+        6144
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $('Build admin card').item.json.callback_query_id }}",
+        "additionalFields": {
+          "text": "Кнопка устарела, нажмите /start",
+          "show_alert": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Update": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Get session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get session": {
+      "main": [
+        [
+          {
+            "node": "Decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide": {
+      "main": [
+        [
+          {
+            "node": "Route by decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by decision": {
+      "main": [
+        [
+          {
+            "node": "Expand actions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get chat leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand actions": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch action": {
+      "main": [
+        [
+          {
+            "node": "Insert session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send plain message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send consent menu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send comment prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send confirm summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send edit menu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send phone request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remove phone keyboard",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 7",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 8",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 9",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send services 10",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip unknown action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert session": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process actions": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Switch action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update session": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete session": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer callback": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send plain message": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send consent menu": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send comment prompt": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send confirm summary": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send edit menu": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send phone request": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove phone keyboard": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 1": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 2": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 3": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 4": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 5": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 6": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 7": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 8": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 9": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send services 10": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip unknown action": {
+      "main": [
+        [
+          {
+            "node": "Process actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get chat leads": {
+      "main": [
+        [
+          {
+            "node": "Confirm send logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm send logic": {
+      "main": [
+        [
+          {
+            "node": "Limit exceeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit exceeded?": {
+      "main": [
+        [
+          {
+            "node": "Update session limit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update session limit": {
+      "main": [
+        [
+          {
+            "node": "Send limit message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send limit message": {
+      "main": [
+        [
+          {
+            "node": "Answer limit callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert lead": {
+      "main": [
+        [
+          {
+            "node": "Update session sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update session sent": {
+      "main": [
+        [
+          {
+            "node": "Send thank you",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send thank you": {
+      "main": [
+        [
+          {
+            "node": "Send admin card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send admin card": {
+      "main": [
+        [
+          {
+            "node": "Update lead notified",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer sent callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update lead notified": {
+      "main": [
+        [
+          {
+            "node": "Answer sent callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get lead": {
+      "main": [
+        [
+          {
+            "node": "Build admin card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build admin card": {
+      "main": [
+        [
+          {
+            "node": "Lead found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead found?": {
+      "main": [
+        [
+          {
+            "node": "Update lead status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer missing lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update lead status": {
+      "main": [
+        [
+          {
+            "node": "Answer admin callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer admin callback": {
+      "main": [
+        [
+          {
+            "node": "Edit admin card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
