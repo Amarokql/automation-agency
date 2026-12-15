@@ -1,7 +1,7 @@
 {
   "id": "qYr10hqjC5jZGVPT",
   "name": "lead-bot",
-  "active": true,
+  "active": false,
   "settings": {
     "errorWorkflow": "sv0M3r0qGlvNjmxo",
     "executionOrder": "v1",

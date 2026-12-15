@@ -32,3 +32,14 @@
 - Google Sheets: добавить синхронизацию заявок (нужен OAuth/service-account credential Google в n8n от пользователя; таблицу создаём при подключении).
 - Скрипт `tunnel-up.sh` для автоматизации восстановления после смены URL туннеля (требует root для journalctl/пересоздания n8n).
 - После реального e2e — проверить карточку админа и кнопки «В работу»/«Закрыть».
+
+## AI-ассистент (15.12.2026)
+Бот переделан под запрос пользователя в умного AI-ассистента.
+
+- **Активный workflow:** `lead-bot-ai` — `JTHRCxwetcq7suZe` (24 узла, active): Telegram Trigger → Normalize Update → ветка callback_query (админ-кнопки статусов без LLM) / ветка message → AI Agent.
+- **AI Agent:** модель `deepseek/deepseek-v4.1-flash-1214` через credential **«OpenRouter account 3»** (`{{credential_id}}`), Chat Memory (Window Buffer, 16 сообщений, ключ — chat_id), инструмент `save_lead` (Call n8n Workflow Tool → `lead-save`).
+- **Инструмент сохранения:** `lead-save` — `NT8f0b6tsjNYf565` (15 узлов, active): валидация/нормализация, дневной лимит, lead_id, запись в `leads`, карточка админу с кнопками статусов, возврат `{ok, lead_id}` агенту.
+- **Старый FSM** `lead-bot` (`qYr10hqjC5jZGVPT`) снят с публикации (`active=false`), остаётся как legacy-резерв.
+- Webhook нашего бота теперь: `.../webhook/{{webhook_id}}/webhook`, secret_token = `{{workflow_id}}_{{node_id}}`.
+- Ограничение: Chat Memory живёт в памяти процесса n8n и сбрасывается при перезапуске контейнера.
+- Проверено в реальном Telegram: exec 75 — вопрос об услугах → ответ AI (message_id 18); exec 76 — сообщение с данными и согласием → вызов `save_lead` → заявка `L-20261215-7F50` → карточка админу (message_id 19) → ответ AI (message_id 20). Тестовая заявка удалена через REST API. Реальная заявка `L-20261215-OH5A` остаётся в `in_progress`.

@@ -1,0 +1,850 @@
+{
+  "id": "NT8f0b6tsjNYf565",
+  "name": "lead-save",
+  "active": true,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "8f631cf9-6b9f-4e29-921f-6b75cad92958",
+      "name": "When Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "service",
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "phone",
+              "type": "string"
+            },
+            {
+              "name": "comment",
+              "type": "string"
+            },
+            {
+              "name": "consent",
+              "type": "string"
+            },
+            {
+              "name": "chat_id",
+              "type": "string"
+            },
+            {
+              "name": "tg_username",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e3755319-43c8-4a43-b1cc-8dafe65a8379",
+      "name": "Validate input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const src = $input.first()?.json ?? {};\nconst s = (v) => (v === undefined || v === null) ? '' : String(v);\nconst service = s(src.service).trim();\nconst name = s(src.name).trim();\nconst phoneRaw = s(src.phone).trim();\nconst comment = s(src.comment).trim();\nconst chat_id = s(src.chat_id).trim();\nconst tg_username = s(src.tg_username).trim();\n\nconst fail = (field, error) => [{ json: { ok: false, error, field } }];\n\nif (!service) return fail('service', 'Не указана услуга.');\nif (!name) return fail('name', 'Не указано имя.');\nconst nameRe = /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё '\\-]{1,59}$/;\nif (name.length < 2 || name.length > 60 || !nameRe.test(name)) {\n  return fail('name', 'Укажите корректное имя: от 2 до 60 букв, пробел, дефис или апостроф, не только цифры.');\n}\nif (!phoneRaw) return fail('phone', 'Не указан телефон.');\nconst digits = phoneRaw.replace(/\\D/g, '');\nlet normalizedPhone = '';\nif (digits.length === 11 && digits.startsWith('8')) normalizedPhone = '+7' + digits.slice(1);\nelse if (digits.length === 10) normalizedPhone = '+7' + digits;\nelse if (digits.length === 11 && digits.startsWith('7')) normalizedPhone = '+' + digits;\nif (!/^\\+7\\d{10}$/.test(normalizedPhone)) {\n  return fail('phone', 'Укажите телефон в формате +7XXXXXXXXXX.');\n}\nconst consentStr = s(src.consent).trim().toLowerCase();\nif (!(src.consent === true || consentStr === 'true' || consentStr === 'да' || consentStr === 'yes' || consentStr === '1')) {\n  return fail('consent', 'Необходимо согласие на обработку персональных данных.');\n}\nif (!chat_id) return fail('chat_id', 'Не указан chat_id.');\nif (comment.length > 500) return fail('comment', 'Комментарий не должен превышать 500 символов.');\n\nreturn [{ json: { ok: true, service, name, phone: normalizedPhone, comment, consent: 'true', chat_id, tg_username } }];"
+      }
+    },
+    {
+      "id": "5a6c52a8-e530-49ee-a04a-570b382cee0d",
+      "name": "Valid input?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.ok) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a80db21c-d6c6-40be-be20-290fac00bbaf",
+      "name": "Read config",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "CV596Y6eNpW0aNNE",
+          "cachedResultName": "config"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "condition": "eq",
+              "keyValue": "admin_chat_id"
+            },
+            {
+              "keyName": "key",
+              "condition": "eq",
+              "keyValue": "max_leads_per_day"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "a637f0c8-ab69-4fa3-8547-1c8ee4f7176a",
+      "name": "Prepare context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1024,
+        224
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ $('Validate input').first().json.ok }}",
+              "type": "boolean"
+            },
+            {
+              "id": "service",
+              "name": "service",
+              "value": "={{ $('Validate input').first().json.service }}",
+              "type": "string"
+            },
+            {
+              "id": "name",
+              "name": "name",
+              "value": "={{ $('Validate input').first().json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "phone",
+              "name": "phone",
+              "value": "={{ $('Validate input').first().json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "comment",
+              "name": "comment",
+              "value": "={{ $('Validate input').first().json.comment }}",
+              "type": "string"
+            },
+            {
+              "id": "consent",
+              "name": "consent",
+              "value": "={{ $('Validate input').first().json.consent }}",
+              "type": "string"
+            },
+            {
+              "id": "chat_id",
+              "name": "chat_id",
+              "value": "={{ $('Validate input').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "tg_username",
+              "name": "tg_username",
+              "value": "={{ $('Validate input').first().json.tg_username }}",
+              "type": "string"
+            },
+            {
+              "id": "admin_chat_id",
+              "name": "admin_chat_id",
+              "value": "={{ (() => { const rows = $('Read config').all().map(i => i.json ?? {}); const row = rows.find(r => r.key === 'admin_chat_id'); return row && row.value !== undefined && row.value !== null ? String(row.value).trim() : ''; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "max_leads_per_day",
+              "name": "max_leads_per_day",
+              "value": "={{ (() => { const rows = $('Read config').all().map(i => i.json ?? {}); const row = rows.find(r => r.key === 'max_leads_per_day'); const n = row ? Number(String(row.value).trim()) : NaN; return Number.isFinite(n) && n > 0 ? n : 50; })() }}",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d8a96b2a-191a-49fc-8339-6d3a5131b64b",
+      "name": "Get today leads",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Prepare context').first().json.chat_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "notes": "alwaysOutputData нужен, чтобы при отсутствии заявок чата цепочка дошла до подсчёта лимита.",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0b519478-6bfd-4bb1-a137-520f9cc898d0",
+      "name": "Check daily limit and build lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ctx = $('Prepare context').first().json ?? {};\nconst rows = $('Get today leads').all().map(i => i.json ?? {}).filter(r => Object.keys(r).length > 0);\nconst today = new Date().toISOString().slice(0, 10);\nconst chatId = String(ctx.chat_id ?? '').trim();\nconst maxRaw = Number(ctx.max_leads_per_day);\nconst maxLeads = Number.isFinite(maxRaw) && maxRaw > 0 ? Math.floor(maxRaw) : 50;\nconst todayCount = rows.filter(r =>\n  String(r.chat_id ?? '').trim() === chatId &&\n  String(r.created_at ?? '').startsWith(today)\n).length;\nif (todayCount >= maxLeads) {\n  return [{ json: { ok: false, error: 'Достигнут дневной лимит заявок. Попробуйте завтра.' } }];\n}\nconst chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';\nlet suffix = '';\nfor (let i = 0; i < 4; i++) {\n  suffix += chars[Math.floor(Math.random() * chars.length)];\n}\nconst now = new Date().toISOString();\nconst datePart = now.slice(0, 10).replace(/-/g, '');\nconst leadId = 'L-' + datePart + '-' + suffix;\nreturn [{ json: {\n  ok: true,\n  lead_id: leadId,\n  created_at: now,\n  service: ctx.service,\n  name: ctx.name,\n  phone: ctx.phone,\n  comment: ctx.comment || '',\n  consent: 'true',\n  chat_id: chatId,\n  tg_username: ctx.tg_username || '',\n  admin_chat_id: String(ctx.admin_chat_id ?? '').trim(),\n  max_leads_per_day: maxLeads\n} }];"
+      }
+    },
+    {
+      "id": "15cbd855-bd62-40ff-bc4d-1c66aab300e3",
+      "name": "Within daily limit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1696,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.ok) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8a51a306-8ab4-4179-9f03-a7acd28ed310",
+      "name": "Insert lead",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tg_username",
+              "displayName": "tg_username",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "service",
+              "displayName": "service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "comment",
+              "displayName": "comment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "consent",
+              "displayName": "consent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "admin_notified",
+              "displayName": "admin_notified",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "admin_message_id",
+              "displayName": "admin_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assigned_to",
+              "displayName": "assigned_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "closed_at",
+              "displayName": "closed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_test",
+              "displayName": "is_test",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "lead_id": "={{ $('Check daily limit and build lead').first().json.lead_id }}",
+            "created_at": "={{ $('Check daily limit and build lead').first().json.created_at }}",
+            "chat_id": "={{ $('Check daily limit and build lead').first().json.chat_id }}",
+            "tg_username": "={{ $('Check daily limit and build lead').first().json.tg_username }}",
+            "name": "={{ $('Check daily limit and build lead').first().json.name }}",
+            "phone": "={{ $('Check daily limit and build lead').first().json.phone }}",
+            "service": "={{ $('Check daily limit and build lead').first().json.service }}",
+            "comment": "={{ $('Check daily limit and build lead').first().json.comment }}",
+            "consent": "true",
+            "status": "new",
+            "admin_notified": "false",
+            "admin_message_id": "",
+            "assigned_to": "",
+            "closed_at": "",
+            "is_test": "false"
+          }
+        }
+      }
+    },
+    {
+      "id": "4a6b9424-768b-4e19-a740-bc953ea93895",
+      "name": "Send admin card",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1552,
+        224
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Check daily limit and build lead').first().json.admin_chat_id }}",
+        "text": "={{ (() => { const c = $('Check daily limit and build lead').first().json ?? {}; const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const lines = ['🆕 Заявка ' + esc(c.lead_id), 'Услуга: ' + (c.service ? esc(c.service) : '—'), 'Комментарий: ' + (c.comment ? esc(c.comment) : '—'), 'Имя: ' + (c.name ? esc(c.name) : '—'), 'Телефон: ' + (c.phone ? esc(c.phone) : '—'), 'Telegram: ' + (c.tg_username ? '@' + esc(String(c.tg_username).replace(/^@+/, '')) : '—'), 'Создана: ' + (c.created_at ? esc(c.created_at) : '—')]; return lines.join(String.fromCharCode(10)); })() }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "В работу",
+                    "additionalFields": {
+                      "callback_data": "={{ 'st:in_progress:' + $('Check daily limit and build lead').first().json.lead_id }}"
+                    }
+                  },
+                  {
+                    "text": "Закрыть",
+                    "additionalFields": {
+                      "callback_data": "={{ 'st:closed:' + $('Check daily limit and build lead').first().json.lead_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "webhookId": "88d19502-04c8-4487-be11-be035416c8d0"
+    },
+    {
+      "id": "7167ea4c-779e-4851-a412-4bead7aec3b7",
+      "name": "Update lead notified",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1776,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "7SgPD6nFCYttK12j",
+          "cachedResultName": "leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Check daily limit and build lead').first().json.lead_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "admin_notified": "true",
+            "admin_message_id": "={{ String($('Send admin card').first().json.result?.message_id ?? '') }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "5618c168-0475-444b-b503-9402342486ea",
+      "name": "Return success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2000,
+        128
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "lead_id",
+              "name": "lead_id",
+              "value": "={{ $('Check daily limit and build lead').first().json.lead_id }}",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "Заявка сохранена",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f61fe71f-8e6c-4905-ae57-56bdd515f4e6",
+      "name": "Return card failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1776,
+        320
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "lead_id",
+              "name": "lead_id",
+              "value": "={{ $('Check daily limit and build lead').first().json.lead_id }}",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "Заявка сохранена",
+              "type": "string"
+            },
+            {
+              "id": "admin_notified",
+              "name": "admin_notified",
+              "value": "={{ false }}",
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f4932c2b-f54a-4287-b074-934c499352a4",
+      "name": "Return limit error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1440,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "={{ $('Check daily limit and build lead').first().json.error }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9e4a8079-82b7-4bae-bf40-769a66ba21c9",
+      "name": "Return validation error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        912,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "={{ $('Validate input').first().json.error }}",
+              "type": "string"
+            },
+            {
+              "id": "field",
+              "name": "field",
+              "value": "={{ $('Validate input').first().json.field }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate input": {
+      "main": [
+        [
+          {
+            "node": "Valid input?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid input?": {
+      "main": [
+        [
+          {
+            "node": "Read config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return validation error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read config": {
+      "main": [
+        [
+          {
+            "node": "Prepare context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare context": {
+      "main": [
+        [
+          {
+            "node": "Get today leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get today leads": {
+      "main": [
+        [
+          {
+            "node": "Check daily limit and build lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check daily limit and build lead": {
+      "main": [
+        [
+          {
+            "node": "Within daily limit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Within daily limit?": {
+      "main": [
+        [
+          {
+            "node": "Insert lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return limit error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert lead": {
+      "main": [
+        [
+          {
+            "node": "Send admin card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send admin card": {
+      "main": [
+        [
+          {
+            "node": "Update lead notified",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return card failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update lead notified": {
+      "main": [
+        [
+          {
+            "node": "Return success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

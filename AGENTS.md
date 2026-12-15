@@ -27,6 +27,7 @@
 - Плагины: `opencode-runtime-fallback`, `@ramtinj95/opencode-tokenscope`, `opencode-trim`; подробности — `docs/opencode-setup.md`.
 - Премиальные модели (Claude Fable 5.2 и др.) — только для одноразовых сложных задач и по согласованию; следить за балансом OpenRouter.
 - Архитектура продукта: `docs/architecture.md` (запрос — `docs/architecture-request.md`).
+- Бот — AI-ассистент: активен `lead-bot-ai` (JTHRCxwetcq7suZe) + инструмент `lead-save` (NT8f0b6tsjNYf565); LLM — DeepSeek V4.1 Flash через credential «OpenRouter account 3» ({{credential_id}}); старый FSM `lead-bot` (qYr...) — legacy, неактивен. Подробности в `docs/n8n-implementation.md`.
 
 ## Ограничения от 15.12.2026 (обязательно)
 - Модели Anthropic/Claude запрещены полностью — и в OpenCode, и в прямых API-вызовах.
