@@ -62,7 +62,25 @@ function setup() {
 }
 
 function doGet() {
-  return json_({ ok: true, service: 'zubnaya-feya-demo-webhook' });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const count = (name) => { const sh = ss.getSheetByName(name); return sh ? Math.max(sh.getLastRow() - 1, 0) : 0; };
+  return json_({ ok: true, service: 'remontpro-demo-webhook', sheets: { 'Прайс': count('Прайс'), 'Записи': count('Записи') } });
+}
+
+function importSheet_(name, rows, clearFirst) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  if (clearFirst) sh.clear();
+  if (!Array.isArray(rows) || !rows.length) return 0;
+  const start = clearFirst ? 1 : sh.getLastRow() + 1;
+  const width = Math.max.apply(null, rows.map(r => r.length));
+  const normalized = rows.map(r => r.concat(Array(width - r.length).fill('')));
+  sh.getRange(start, 1, normalized.length, width).setValues(normalized);
+  if (clearFirst && start === 1) {
+    sh.getRange(1, 1, 1, width).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return normalized.length;
 }
 
 /** n8n POST: {created_at, name, phone, service, desired_time, lead_id}. */
@@ -72,6 +90,17 @@ function doPost(e) {
     lock.waitLock(20000);
     const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (data.action === 'ping') return json_({ ok: true, pong: true });
+    if (data.action === 'setup') {
+      setup();
+      const ss0 = SpreadsheetApp.getActiveSpreadsheet();
+      const c = (name) => { const sh = ss0.getSheetByName(name); return sh ? Math.max(sh.getLastRow() - 1, 0) : 0; };
+      return json_({ ok: true, setup: true, price: c('Прайс'), records: c('Записи') });
+    }
+    if (data.action === 'import') {
+      if (!data.sheet || !Array.isArray(data.rows)) return json_({ ok: false, error: 'sheet и rows обязательны' });
+      const importedCount = importSheet_(String(data.sheet), data.rows, data.clear !== false);
+      return json_({ ok: true, sheet: data.sheet, rows: importedCount });
+    }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let sheet = ss.getSheetByName('Записи');
     if (!sheet) { setup(); sheet = ss.getSheetByName('Записи'); }
