@@ -1,0 +1,208 @@
+{
+  "id": "BtHTx3AAyLIJNYaE",
+  "name": "channel-max",
+  "active": false,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "1e5b6ff6-e70f-4b11-926f-c965c91a66f7",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "max-webhook",
+        "authentication": "none",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": {
+            "values": {
+              "responseCode": 200
+            }
+          }
+        }
+      },
+      "webhookId": "f9440417-bd54-4a2e-a2ff-9875315efb22"
+    },
+    {
+      "id": "89a6f8b3-e05d-4760-a1a6-25b11380e616",
+      "name": "Normalize MAX",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && raw.message === undefined && raw.update_type === undefined) ? raw.body : raw;\nconst updateType = String(src.update_type ?? '').trim();\nif (updateType && updateType !== 'message_created') return [];\nconst message = src.message ?? null;\nif (!message) return [];\nconst sender = message.sender ?? {};\nconst recipient = message.recipient ?? {};\nconst text = String(message.body?.text ?? '').trim();\nif (!text) return [];\nconst userId = String(sender.user_id ?? '').trim();\nif (!userId) return [];\nconst chatId = String(recipient.chat_id ?? sender.user_id ?? '').trim();\nif (!chatId) return [];\nconst username = String(sender.username || sender.name || '').trim();\nreturn [{ json: { channel: 'max', chat_id: chatId, user_id: userId, username, text } }];"
+      }
+    },
+    {
+      "id": "460cd836-17cb-4409-8222-c8c5b2807695",
+      "name": "Call assistant-core",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kTODCAXoscIcmp2H",
+          "cachedResultName": "assistant-core"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "channel": "max",
+            "chat_id": "={{ $('Normalize MAX').item.json.chat_id }}",
+            "user_id": "={{ $('Normalize MAX').item.json.user_id }}",
+            "username": "={{ $('Normalize MAX').item.json.username }}",
+            "text": "={{ $('Normalize MAX').item.json.text }}"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "c276c344-c5b1-4ba4-a66a-d6eedc869290",
+      "name": "Send MAX reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://botapi.max.ru/messages",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Normalize MAX').item.json.chat_id }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_MAX_BOT_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ { text: (() => { const out = $('Call assistant-core').item.json.reply; return (out && String(out).trim() !== '') ? out : 'Извините, не получилось ответить. Попробуйте ещё раз.'; })() } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize MAX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize MAX": {
+      "main": [
+        [
+          {
+            "node": "Call assistant-core",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call assistant-core": {
+      "main": [
+        [
+          {
+            "node": "Send MAX reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

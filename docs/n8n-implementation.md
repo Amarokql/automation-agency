@@ -57,3 +57,13 @@
 - В workflow `lead-save` добавлен узел **Sync to Google Sheets** (HTTP Request POST, JSON `{created_at,name,phone,service,desired_time,lead_id}`, follow redirects, onError continueRegularOutput, retry 2 попытки) между `Insert lead` и `Send admin card`.
 - Проверено e2e: сообщение боту → AI → `save_lead` → заявка `L-20261215-44GP` → Apps Script ответил `{ok:true,row:8,lead_id:'L-20261215-44GP'}`; тестовая заявка удалена из Data Table `leads`. В Google Sheet осталась тестовая строка «Мария Соколова» (row 8) — для чистого демо-набора перезапустить `setup()` в Apps Script.
 - При смене URL веб-приложения обновить значение `sheets_webapp_url` в config и URL в узле Sync to Google Sheets.
+
+## РемонтПро + мультиканальность (16.12.2026)
+- Демо-стенд переориентирован на бригаду по ремонту коммерческих помещений «РемонтПро»: Data Table `services` — 14 услуг (от выезда/сметы и демонтажа до электрики, сантехники, вентиляции и клининга); в `leads` добавлена колонка `channel`; засеяны 6 демо-заявок `D-20261216-001..006`; config обновлён (company_name, services, welcome/help/consent/thank_you).
+- Введён общий AI-модуль **assistant-core** (`kTODCAXoscIcmp2H`, active): Execute Workflow Trigger (channel, chat_id, user_id, username, text) → AI Agent (DeepSeek V4.1 Flash, credential «OpenRouter account 3», память по `channel:chat_id`, tool `save_lead`) → Set `{ok, reply}`.
+- `lead-bot-ai` (`JTHRCxwetcq7suZe`, active) переведён на вызов `assistant-core` (Telegram-ветка сообщений), админ-ветка статусов сохранена.
+- `lead-save` (`NT8f0b6tsjNYf565`, active) принимает `channel`, пишет его в `leads` и показывает в карточке админа; `lead-bot-sweeper` тоже показывает канал.
+- Шаблоны каналов (inactive): `channel-whatsapp` (`IaZaSQSJR7jmiDgz`, native WhatsApp Trigger/Send), `channel-max` (`BtHTx3AAyLIJNYaE`, Webhook `/webhook/max-webhook` + HTTP `botapi.max.ru`), `channel-avito` (`mjWruaSFpFEJVAyg`, Webhook `/webhook/avito-webhook` + HTTP Avito Messenger API). Все вызывают `assistant-core`. Руководство — `docs/integrations-channels.md`.
+- Проверено e2e через Telegram: сообщение о покраске кафе 100 м² + замер «завтра в 12:00» + согласие → `assistant-core` → `save_lead` → заявка `L-20261216-3QE4` (service, desired_time, channel=telegram, comment) → Google Sheets `{ok:true,row:9}`; тестовая заявка удалена.
+- Apps Script: обновлены массивы SERVICES и DEMO_LEADS под ремонт (`scripts/apps_script.gs`); пользователю нужно вставить новые массивы в скрипт, задеплоить новую версию (URL тот же) и запустить `setup()`.
+- В n8n присутствуют чужие active workflow `outbound-import`, `outbound-overpass-seed`, `outbound-digest` — не трогать.

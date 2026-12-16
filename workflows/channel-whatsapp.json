@@ -1,0 +1,177 @@
+{
+  "id": "IaZaSQSJR7jmiDgz",
+  "name": "channel-whatsapp",
+  "active": false,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "85be1978-0d25-4130-a1cf-b4bae56d6e0a",
+      "name": "WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "updates": [
+          "messages"
+        ]
+      },
+      "webhookId": "d2050edd-5064-4f66-a011-4935fe0b4516"
+    },
+    {
+      "id": "c3c0a1e1-8bf2-4dfd-aff7-3ab15af53a2e",
+      "name": "Normalize WhatsApp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && !raw.messages && !raw.contacts) ? raw.body : raw;\nconst messages = Array.isArray(src.messages) ? src.messages : [];\nconst msg = messages[0] ?? null;\nconst contacts = Array.isArray(src.contacts) ? src.contacts : [];\nconst from = String(msg?.from ?? '').trim();\nconst text = String(msg?.text?.body ?? '').trim();\nif (!msg || !from || !text) return [];\nif (msg.type && String(msg.type) !== 'text') return [];\nconst username = String(contacts[0]?.profile?.name ?? '').trim();\nreturn [{ json: { channel: 'whatsapp', chat_id: from, user_id: from, username, text } }];"
+      }
+    },
+    {
+      "id": "a1f968d4-829f-4e06-8674-c8f79ba28090",
+      "name": "Call assistant-core",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kTODCAXoscIcmp2H",
+          "cachedResultName": "assistant-core"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "channel": "whatsapp",
+            "chat_id": "={{ $('Normalize WhatsApp').item.json.chat_id }}",
+            "user_id": "={{ $('Normalize WhatsApp').item.json.user_id }}",
+            "username": "={{ $('Normalize WhatsApp').item.json.username }}",
+            "text": "={{ $('Normalize WhatsApp').item.json.text }}"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "6a2023a9-68c6-4aba-a540-20541efae13c",
+      "name": "WhatsApp Send Message",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "REPLACE_WITH_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Normalize WhatsApp').item.json.chat_id }}",
+        "messageType": "text",
+        "textBody": "={{ (() => { const out = $('Call assistant-core').item.json.reply; return (out && String(out).trim() !== '') ? out : 'Извините, не получилось ответить. Попробуйте ещё раз.'; })() }}"
+      },
+      "webhookId": "f01a21e1-a651-4b29-957b-cea73026d014"
+    }
+  ],
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Call assistant-core",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call assistant-core": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

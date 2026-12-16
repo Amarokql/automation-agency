@@ -44,3 +44,7 @@
 
 ## Google Sheets (Apps Script) — подключено 15.12.2026
 - URL веб-приложения хранится в config.sheets_webapp_url и в узле Sync to Google Sheets workflow lead-save. Код: scripts/apps_script.gs, инструкция docs/google-sheets-apps-script.md.
+
+## РемонтПро + мультиканальность (16.12.2026)
+- Демо-стенд: бригада по ремонту коммерческих помещений «РемонтПро»; общий AI-модуль assistant-core (kTODCAXoscIcmp2H) + каналы: lead-bot-ai (Telegram, active), шаблоны channel-whatsapp (IaZaSQSJR7jmiDgz), channel-max (BtHTx3AAyLIJNYaE), channel-avito (mjWruaSFpFEJVAyg) — inactive, см. docs/integrations-channels.md.
+- В leads колонка channel; services — 14 услуг; Apps Script нужно обновить (новые SERVICES/DEMO_LEADS) и запустить setup().

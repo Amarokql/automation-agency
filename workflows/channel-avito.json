@@ -1,0 +1,198 @@
+{
+  "id": "mjWruaSFpFEJVAyg",
+  "name": "channel-avito",
+  "active": false,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "2665cfd5-6425-41fe-b795-ff05bb2ad10a",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "avito-webhook",
+        "authentication": "none",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": {
+            "values": {
+              "responseCode": 200
+            }
+          }
+        }
+      },
+      "webhookId": "b0d6b1ed-f7c8-4eeb-9eb7-336f4460009d"
+    },
+    {
+      "id": "fd0b2e18-5062-4e0d-a2ea-7b60df5e6c08",
+      "name": "Normalize Avito",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && raw.value === undefined) ? raw.body : raw;\nconst value = src.value ?? {};\nconst type = String(value.type ?? '').trim();\nconst text = String(value.content?.text ?? '').trim();\nif (type !== 'text' || !text) return [];\nconst chatId = String(value.chat_id ?? '').trim();\nconst userId = String(value.author_id ?? '').trim();\nif (!chatId || !userId) return [];\nreturn [{ json: { channel: 'avito', chat_id: chatId, user_id: userId, username: '', text } }];"
+      }
+    },
+    {
+      "id": "6968956a-2144-4f12-bfd7-55e58b900cb9",
+      "name": "Call assistant-core",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kTODCAXoscIcmp2H",
+          "cachedResultName": "assistant-core"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "channel": "avito",
+            "chat_id": "={{ $('Normalize Avito').item.json.chat_id }}",
+            "user_id": "={{ $('Normalize Avito').item.json.user_id }}",
+            "username": "={{ $('Normalize Avito').item.json.username }}",
+            "text": "={{ $('Normalize Avito').item.json.text }}"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "1c579cd5-a15c-4e2b-8009-760a760e8093",
+      "name": "Send Avito reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.avito.ru/messenger/v1/accounts/REPLACE_ACCOUNT_ID/chats/{{ $('Normalize Avito').item.json.chat_id }}/messages",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_AVITO_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ { message: { text: (() => { const out = $('Call assistant-core').item.json.reply; return (out && String(out).trim() !== '') ? out : 'Извините, не получилось ответить. Попробуйте ещё раз.'; })() }, type: 'text' } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Avito",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Avito": {
+      "main": [
+        [
+          {
+            "node": "Call assistant-core",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call assistant-core": {
+      "main": [
+        [
+          {
+            "node": "Send Avito reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
