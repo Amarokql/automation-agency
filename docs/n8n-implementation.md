@@ -77,3 +77,8 @@
 ## Обновление Google Apps Script URL (16.12.2026)
 - Веб-приложение переразвёрнуто с обновлённым кодом «РемонтПро»: новый URL сохранён в `config.sheets_webapp_url` и в узле «Sync to Google Sheets» workflow `lead-save` (published, active).
 - Проверено e2e: заявка `L-20261216-J9Y3` (Электромонтаж, четверг в 10:30, channel=telegram) → Apps Script ответил `{ok:true,row:2}`; тестовая заявка удалена из leads.
+
+## Импорт данных в Google Sheets (16.12.2026)
+- Пользователь развернул новую версию Apps Script (actions setup/import + doGet со статусом листов).
+- Через веб-приложение выполнены: ping → setup → GET. Результат: листы «Прайс» и «Записи» пересозданы из демо-массивов «РемонтПро»; GET возвращает `{ok:true, service:'remontpro-demo-webhook', sheets:{'Прайс':17,'Записи':6}}` (14 услуг + шапка/примечание, 6 демо-записей).
+- В будущем импорт произвольных строк: POST `{"action":"import","sheet":"Прайс"|"Записи","clear":true,"rows":[[...]]}`.
