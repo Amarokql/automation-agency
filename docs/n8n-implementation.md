@@ -73,3 +73,7 @@
 - `channel-max` (`BtHTx3AAyLIJNYaE`) активирован: Webhook POST `/webhook/max-webhook` → Normalize MAX (message_created, bot_started, фильтр ботов) → assistant-core → HTTP `https://botapi.max.ru/messages?user_id=...` с credential.
 - Webhook MAX подписан: URL `https://{{cloudflare_tunnel_url}}/webhook/max-webhook`, update_types message_created/bot_started, secret хранится в config `max_webhook_secret`.
 - Синтетический тест: webhook 200 → Normalize MAX → assistant-core вернул ответ по прайсу → Send MAX reply (на тестовый несуществующий user_id получил 404, ожидаемо). Реальный диалог проверить сообщением боту MAX `{{max_bot}}`.
+
+## Обновление Google Apps Script URL (16.12.2026)
+- Веб-приложение переразвёрнуто с обновлённым кодом «РемонтПро»: новый URL сохранён в `config.sheets_webapp_url` и в узле «Sync to Google Sheets» workflow `lead-save` (published, active).
+- Проверено e2e: заявка `L-20261216-J9Y3` (Электромонтаж, четверг в 10:30, channel=telegram) → Apps Script ответил `{ok:true,row:2}`; тестовая заявка удалена из leads.
