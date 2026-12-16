@@ -21,11 +21,10 @@
 4. Напишите тестовое сообщение на номер — оно попадёт в `assistant-core`, ответ уйдёт в WhatsApp.
 
 ### MAX — `channel-max` (`BtHTx3AAyLIJNYaE`) — ПОДКЛЮЧЕНО ✅
-Узлы: Webhook Trigger POST `/webhook/max-webhook` → Normalize MAX → Call assistant-core (channel=max) → HTTP Request «Send MAX reply» (`https://botapi.max.ru/messages`, Header Auth credential «MAX bot token» {{credential_id}}, заголовок `Authorization: <token>`, query `user_id`).
-Статус: бот `{{max_bot}}` («РемонтПро»); webhook подписан через `POST /subscriptions` (update_types `message_created`, `bot_started`, secret в `config.max_webhook_secret`); тестовое событие прошло: Normalize → assistant-core ответил по прайсу. Для реального ответа пользователь должен написать боту в MAX. Примечание: `platform-api2.max.ru` с VPS не проходит TLS-проверку (нужен сертификат Минцифры), поэтому используется `botapi.max.ru` (работает с обычным TLS, методы совпадают).
-1. Получите токен бота MAX (dev.max.ru) и подставьте его в узле `Send MAX reply` вместо `Bearer REPLACE_WITH_MAX_BOT_TOKEN` (лучше через Header Auth credential).
-2. Подпишите webhook бота MAX на URL `https://<ваш-домен-туннеля>/webhook/max-webhook` через API MAX (раздел подписок Bot API).
-3. Активируйте workflow и проверьте диалог. Имена полей и путь API сверяйте с актуальной документацией MAX Bot API — шаблон использует типовые поля `message.sender/recipient/body.text`.
+Узлы: Webhook Trigger POST `/webhook/max-webhook` → Normalize MAX (message_created, bot_started; фильтр ботов) → Call assistant-core (channel=max) → HTTP Request «Send MAX reply» (`https://botapi.max.ru/messages`, Header Auth credential «MAX bot token» `{{credential_id}}` → `Authorization: <токен>`, query `user_id`).
+Статус: бот `{{max_bot}}` («РемонтПро»); webhook подписан через `POST /subscriptions` (update_types `message_created`, `bot_started`; secret в config `max_webhook_secret`); синтетический тест прошёл (Normalize → assistant-core ответил по прайсу). Для реального ответа пользователь пишет боту в MAX.
+Если нужно переподключить: получить токен в MAX для бизнеса и обновить credential «MAX bot token»; подписать webhook `POST https://botapi.max.ru/subscriptions` с `{url, update_types, secret}` и заголовком `Authorization: <токен>`.
+Примечание: `platform-api2.max.ru` требует сертификат Минцифры (с VPS TLS-проверка не проходит), поэтому используется `botapi.max.ru` с обычным TLS.
 
 ### Авито — `channel-avito` (`mjWruaSFpFEJVAyg`)
 Узлы: Webhook Trigger POST `/webhook/avito-webhook` → Normalize Avito → Call assistant-core (channel=avito) → HTTP Request «Send Avito reply» (`https://api.avito.ru/messenger/v1/accounts/REPLACE_ACCOUNT_ID/chats/{{chat_id}}/messages`).
