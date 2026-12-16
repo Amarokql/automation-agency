@@ -43,7 +43,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const raw = $input.first().json ?? {};\nconst u = (raw.body && raw.update_id === undefined && raw.message === undefined && raw.callback_query === undefined) ? raw.body : raw;\n\nconst update_id = String(u.update_id ?? '');\nlet event_type = 'message';\nlet msg = {};\nlet cq = null;\n\nif (u.callback_query) {\n  event_type = 'callback';\n  cq = u.callback_query || {};\n  msg = cq.message || {};\n} else if (u.message) {\n  event_type = 'message';\n  msg = u.message || {};\n} else if (u.edited_message) {\n  event_type = 'message';\n  msg = u.edited_message || {};\n}\n\nconst from = event_type === 'callback' ? (cq.from || msg.from || {}) : (msg.from || {});\nconst chat = event_type === 'callback' ? (msg.chat || cq.chat || {}) : (msg.chat || {});\n\nconst text = String(msg.text ?? '').trim();\nconst tg_username = String(from.username ?? '').replace(/^@+/, '');\nconst callback_data = event_type === 'callback' ? String(cq.data ?? '') : '';\nconst callback_query_id = event_type === 'callback' ? String(cq.id ?? '') : '';\nconst callback_message_id = event_type === 'callback' ? String((cq.message && cq.message.message_id) ?? '') : '';\nconst message_id = String(msg.message_id ?? '');\n\nreturn [{\n  json: {\n    update_id,\n    event_type,\n    chat_id: String(chat.id ?? ''),\n    user_id: String(from.id ?? ''),\n    tg_username,\n    text,\n    callback_data,\n    callback_query_id,\n    callback_message_id,\n    message_id\n  }\n}];"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst u = (raw.body && raw.update_id === undefined && raw.message === undefined && raw.callback_query === undefined) ? raw.body : raw;\n\nconst update_id = String(u.update_id ?? '');\nlet event_type = 'message';\nlet msg = {};\nlet cq = null;\n\nif (u.callback_query) {\n  event_type = 'callback';\n  cq = u.callback_query || {};\n  msg = cq.message || {};\n} else if (u.message) {\n  event_type = 'message';\n  msg = u.message || {};\n} else if (u.edited_message) {\n  event_type = 'message';\n  msg = u.edited_message || {};\n}\n\nconst from = event_type === 'callback' ? (cq.from || msg.from || {}) : (msg.from || {});\nconst chat = event_type === 'callback' ? (msg.chat || cq.chat || {}) : (msg.chat || {});\n\nconst text = String(msg.text ?? '').trim();\nconst tg_username = String(from.username ?? '').replace(/^@+/, '');\nconst callback_data = event_type === 'callback' ? String(cq.data ?? '') : '';\nconst callback_query_id = event_type === 'callback' ? String(cq.id ?? '') : '';\nconst callback_message_id = event_type === 'callback' ? String((cq.message && cq.message.message_id) ?? '') : '';\nconst message_id = String(msg.message_id ?? '');\nconst voice_file_id = String(msg.voice?.file_id ?? '');\nconst voice_mime = String(msg.voice?.mime_type ?? '');\nconst voice_duration = Number(msg.voice?.duration ?? 0);\n\nreturn [{\n  json: {\n    update_id,\n    event_type,\n    chat_id: String(chat.id ?? ''),\n    user_id: String(from.id ?? ''),\n    tg_username,\n    text,\n    callback_data,\n    callback_query_id,\n    callback_message_id,\n    message_id,\n    voice_file_id,\n    voice_mime,\n    voice_duration\n  }\n}];"
       }
     },
     {
@@ -637,7 +637,126 @@
             "chat_id": "={{ $('Normalize Update').item.json.chat_id }}",
             "user_id": "={{ $('Normalize Update').item.json.user_id }}",
             "username": "={{ $('Normalize Update').item.json.tg_username }}",
-            "text": "={{ $('Normalize Update').item.json.text }}"
+            "text": "={{ $json.text }}"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "96e29d93-a32e-4cce-859b-81bccf07cd73",
+      "name": "Has voice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        736
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize Update').item.json.voice_file_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "261626ec-2b53-4a5a-a57c-7c78b08c38b5",
+      "name": "Download voice",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        704
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $('Normalize Update').item.json.voice_file_id }}",
+        "download": true,
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "{{credential_id}}",
+          "name": "Telegram account 3"
+        }
+      },
+      "webhookId": "b5ede679-545a-44cd-8238-4195b4a01021"
+    },
+    {
+      "id": "d22846ee-4211-42d4-890e-fd2fa3a70d45",
+      "name": "Prepare voice audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        704
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const item = $input.first() ?? {};\nconst binary = item.binary || {};\nconst firstKey = Object.keys(binary)[0];\nconst bin = firstKey ? binary[firstKey] : {};\nconst audio_base64 = String(bin.data ?? '');\nconst mimeType = String(bin.mimeType || $('Normalize Update').item.json.voice_mime || '').toLowerCase();\n\nlet format = 'ogg';\nif (mimeType.includes('ogg') || mimeType.includes('opus')) {\n  format = 'ogg';\n} else if (mimeType.includes('wav')) {\n  format = 'wav';\n} else if (mimeType.includes('mpeg') || mimeType.includes('mp3')) {\n  format = 'mp3';\n} else if (mimeType.includes('mp4') || mimeType.includes('m4a')) {\n  format = 'm4a';\n}\n\nreturn [{ json: { audio_base64, format } }];"
+      }
+    },
+    {
+      "id": "304d651c-2e17-4e4a-a493-08d7438482aa",
+      "name": "Call transcribe-audio",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1568,
+        704
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bMGOdZSoFoOvuDuK",
+          "cachedResultName": "transcribe-audio"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "audio_base64",
+              "displayName": "audio_base64",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "format",
+              "displayName": "format",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "audio_base64": "={{ $json.audio_base64 }}",
+            "format": "={{ $json.format }}"
           }
         },
         "options": {
@@ -840,7 +959,7 @@
         ],
         [
           {
-            "node": "Send text only prompt",
+            "node": "Has voice?",
             "type": "main",
             "index": 0
           }
@@ -852,6 +971,57 @@
         [
           {
             "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has voice?": {
+      "main": [
+        [
+          {
+            "node": "Download voice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send text only prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download voice": {
+      "main": [
+        [
+          {
+            "node": "Prepare voice audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare voice audio": {
+      "main": [
+        [
+          {
+            "node": "Call transcribe-audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call transcribe-audio": {
+      "main": [
+        [
+          {
+            "node": "Call assistant-core",
             "type": "main",
             "index": 0
           }

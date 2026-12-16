@@ -82,3 +82,11 @@
 - Пользователь развернул новую версию Apps Script (actions setup/import + doGet со статусом листов).
 - Через веб-приложение выполнены: ping → setup → GET. Результат: листы «Прайс» и «Записи» пересозданы из демо-массивов «РемонтПро»; GET возвращает `{ok:true, service:'remontpro-demo-webhook', sheets:{'Прайс':17,'Записи':6}}` (14 услуг + шапка/примечание, 6 демо-записей).
 - В будущем импорт произвольных строк: POST `{"action":"import","sheet":"Прайс"|"Записи","clear":true,"rows":[[...]]}`.
+
+## Голосовые сообщения — Telegram и MAX (16.12.2026)
+- Создан workflow **transcribe-audio** (`bMGOdZSoFoOvuDuK`, active): Execute Workflow Trigger (`audio_base64`, `format`) → HTTP POST `https://openrouter.ai/api/v1/audio/transcriptions` (model `openai/whisper-large-v3-turbo`, credential «OpenRouter STT token» `{{credential_id}}` типа httpHeaderAuth) → Code `Extract transcription` (`{ok, text}`; при ошибке/пустом тексте — fallback-заметка для AI).
+- Проверка STT с VPS: русская фраза 6.3 с → точный текст, стоимость ~$0.000021. С Mac IP OpenRouter STT вернул 403 «Access denied by security policy» — работает с VPS.
+- **Telegram** (`lead-bot-ai`, `JTHRCxwetcq7suZe`, 25 узлов): Normalize Update сохраняет `voice_file_id/voice_mime/voice_duration`; ветка: Has text? false → Has voice? → Telegram «Download voice» (resource file, operation get, download=true) → Code `Prepare voice audio` (base64 + format ogg) → Call transcribe-audio → Call assistant-core → Send reply.
+- **MAX** (`channel-max`, `BtHTx3AAyLIJNYaE`): Normalize MAX извлекает audio-вложение (`audio_url`, `audio_format`); Has text? false → Has audio? → HTTP «Download MAX audio» (response file) → Code `Prepare MAX audio` → Call transcribe-audio → Call assistant-core → Send MAX reply.
+- Fallback: если голосовое не распознано, transcribe-audio возвращает служебную заметку «голосовое не удалось распознать…», AI вежливо просит написать текстом или записать ещё раз.
+- Реальный тест голосовых ожидается от пользователя (отправить голосовое {{telegram_bot}} и {{max_bot}}).

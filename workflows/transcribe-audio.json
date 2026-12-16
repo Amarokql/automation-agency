@@ -1,0 +1,116 @@
+{
+  "id": "bMGOdZSoFoOvuDuK",
+  "name": "transcribe-audio",
+  "active": true,
+  "settings": {
+    "errorWorkflow": "sv0M3r0qGlvNjmxo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodes": [
+    {
+      "id": "cf9d9eb9-ca61-4e07-a8d0-0c523af8083e",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "audio_base64",
+              "type": "string"
+            },
+            {
+              "name": "format",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d339f646-8f2e-439b-9fda-ca2a417432fd",
+      "name": "OpenRouter STT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/audio/transcriptions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'openai/whisper-large-v3-turbo', input_audio: { data: $json.audio_base64, format: ($json.format || 'ogg') } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "{{credential_id}}",
+          "name": "OpenRouter STT token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e45c5546-0693-462c-9187-dddbeef83b6b",
+      "name": "Extract transcription",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const j = $input.first()?.json ?? {};\nconst txt = String(j.text ?? j.result?.text ?? '').trim();\nconst fallback = 'Служебная заметка: голосовое сообщение не удалось распознать. Вежливо попроси пользователя написать текстом или записать голосовое ещё раз.';\nreturn [{ json: { ok: !!txt, text: txt || fallback } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "OpenRouter STT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter STT": {
+      "main": [
+        [
+          {
+            "node": "Extract transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

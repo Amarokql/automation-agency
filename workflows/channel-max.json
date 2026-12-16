@@ -44,7 +44,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && raw.update_type === undefined) ? raw.body : raw;\nconst updateType = String(src.update_type ?? '').trim();\nlet chatId = '';\nlet userId = '';\nlet username = '';\nlet text = '';\nif (updateType === 'message_created') {\n  const message = src.message ?? {};\n  const sender = message.sender ?? {};\n  const recipient = message.recipient ?? {};\n  if (sender.is_bot === true) return [];\n  text = String(message.body?.text ?? '').trim();\n  if (!text) return [];\n  userId = String(sender.user_id ?? '').trim();\n  username = sender.username || sender.name || sender.first_name || '';\n  chatId = String(recipient.chat_id ?? sender.user_id ?? userId).trim();\n} else if (updateType === 'bot_started') {\n  const user = src.user ?? src.message?.sender ?? {};\n  userId = String(user.user_id ?? src.user_id ?? '').trim();\n  username = user.username || user.name || user.first_name || '';\n  chatId = String(src.chat_id ?? user.chat_id ?? userId).trim();\n  text = '/start';\n} else {\n  return [];\n}\nif (!userId) return [];\nif (!chatId) chatId = userId;\nreturn [{ json: { channel: 'max', chat_id: chatId, user_id: userId, username, text } }];"
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && raw.update_type === undefined) ? raw.body : raw;\nconst updateType = String(src.update_type ?? '').trim();\nlet chatId = '';\nlet userId = '';\nlet username = '';\nlet text = '';\nlet audioUrl = '';\nlet audioFormat = 'mp3';\nif (updateType === 'message_created') {\n  const message = src.message ?? {};\n  const sender = message.sender ?? {};\n  const recipient = message.recipient ?? {};\n  if (sender.is_bot === true) return [];\n  const atts = Array.isArray(message?.body?.attachments)\n    ? message.body.attachments\n    : (Array.isArray(src.message?.body?.attachments) ? src.message.body.attachments : []);\n  const aud = atts.find(a => /audio|voice|audio_message/i.test(String(a?.type ?? '')));\n  audioUrl = String(aud?.payload?.url ?? aud?.url ?? aud?.payload?.file?.url ?? '').trim();\n  const ext = (audioUrl.split('?')[0].match(/\\.(mp3|m4a|ogg|wav|aac|opus)$/i) || [])[1] || '';\n  audioFormat = ext ? (ext.toLowerCase() === 'opus' ? 'ogg' : ext.toLowerCase()) : 'mp3';\n  text = String(message.body?.text ?? '').trim();\n  if (!text && !audioUrl) return [];\n  userId = String(sender.user_id ?? '').trim();\n  username = sender.username || sender.name || sender.first_name || '';\n  chatId = String(recipient.chat_id ?? sender.user_id ?? userId).trim();\n} else if (updateType === 'bot_started') {\n  const user = src.user ?? src.message?.sender ?? {};\n  userId = String(user.user_id ?? src.user_id ?? '').trim();\n  username = user.username || user.name || user.first_name || '';\n  chatId = String(src.chat_id ?? user.chat_id ?? userId).trim();\n  text = '/start';\n} else {\n  return [];\n}\nif (!userId) return [];\nif (!chatId) chatId = userId;\nreturn [{ json: { channel: 'max', chat_id: chatId, user_id: userId, username, text, audio_url: audioUrl, audio_format: audioFormat } }];"
       }
     },
     {
@@ -53,8 +53,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
-        448,
-        0
+        960,
+        -120
       ],
       "parameters": {
         "source": "database",
@@ -116,10 +116,10 @@
           ],
           "value": {
             "channel": "max",
-            "chat_id": "={{ $('Normalize MAX').item.json.chat_id }}",
-            "user_id": "={{ $('Normalize MAX').item.json.user_id }}",
-            "username": "={{ $('Normalize MAX').item.json.username }}",
-            "text": "={{ $('Normalize MAX').item.json.text }}"
+            "chat_id": "={{ $('Normalize MAX').first().json.chat_id }}",
+            "user_id": "={{ $('Normalize MAX').first().json.user_id }}",
+            "username": "={{ $('Normalize MAX').first().json.username }}",
+            "text": "={{ $json.text }}"
           }
         },
         "options": {
@@ -133,8 +133,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        672,
-        0
+        1184,
+        -120
       ],
       "parameters": {
         "method": "POST",
@@ -176,6 +176,164 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a9cb5933-000a-426c-939f-c70d50ce568a",
+      "name": "Has text?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize MAX').item.json.text }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "d8daf7d9-7ac0-467f-be23-ff5fbd5d5eb0",
+      "name": "Has audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize MAX').item.json.audio_url }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "7a70168a-39c8-407c-ba6a-2ad54e161a4f",
+      "name": "Download MAX audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        160
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.audio_url }}",
+        "options": {
+          "response": {
+            "responseFormat": "file",
+            "outputPropertyName": "data"
+          },
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fab52cde-3545-48c0-b9a2-b7c1a42fd3a5",
+      "name": "Prepare MAX audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const item = $input.first() ?? {};\nconst binary = item.binary || {};\nconst firstKey = Object.keys(binary)[0];\nconst bin = firstKey ? binary[firstKey] : {};\nconst audio_base64 = String(bin?.data ?? '');\nconst format = $('Normalize MAX').item.json.audio_format || 'mp3';\nreturn [{ json: { audio_base64, format } }];"
+      }
+    },
+    {
+      "id": "7e084081-d101-47d8-8145-c8866184e614",
+      "name": "Call transcribe-audio",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1344,
+        160
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bMGOdZSoFoOvuDuK",
+          "cachedResultName": "transcribe-audio"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "audio_base64",
+              "displayName": "audio_base64",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "format",
+              "displayName": "format",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "audio_base64": "={{ $json.audio_base64 }}",
+            "format": "={{ $json.format }}"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "4cff338e-87f8-4298-95c3-2e181da6ee3e",
+      "name": "Ignore",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        896,
+        400
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
@@ -190,7 +348,29 @@
         ]
       ]
     },
+    "Call assistant-core": {
+      "main": [
+        [
+          {
+            "node": "Send MAX reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Normalize MAX": {
+      "main": [
+        [
+          {
+            "node": "Has text?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has text?": {
       "main": [
         [
           {
@@ -198,14 +378,61 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Has audio?",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
-    "Call assistant-core": {
+    "Has audio?": {
       "main": [
         [
           {
-            "node": "Send MAX reply",
+            "node": "Download MAX audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download MAX audio": {
+      "main": [
+        [
+          {
+            "node": "Prepare MAX audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare MAX audio": {
+      "main": [
+        [
+          {
+            "node": "Call transcribe-audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call transcribe-audio": {
+      "main": [
+        [
+          {
+            "node": "Call assistant-core",
             "type": "main",
             "index": 0
           }
