@@ -1,7 +1,7 @@
 {
   "id": "BtHTx3AAyLIJNYaE",
   "name": "channel-max",
-  "active": false,
+  "active": true,
   "settings": {
     "errorWorkflow": "sv0M3r0qGlvNjmxo",
     "executionOrder": "v1",
@@ -44,7 +44,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && raw.message === undefined && raw.update_type === undefined) ? raw.body : raw;\nconst updateType = String(src.update_type ?? '').trim();\nif (updateType && updateType !== 'message_created') return [];\nconst message = src.message ?? null;\nif (!message) return [];\nconst sender = message.sender ?? {};\nconst recipient = message.recipient ?? {};\nconst text = String(message.body?.text ?? '').trim();\nif (!text) return [];\nconst userId = String(sender.user_id ?? '').trim();\nif (!userId) return [];\nconst chatId = String(recipient.chat_id ?? sender.user_id ?? '').trim();\nif (!chatId) return [];\nconst username = String(sender.username || sender.name || '').trim();\nreturn [{ json: { channel: 'max', chat_id: chatId, user_id: userId, username, text } }];"
+        "jsCode": "const raw = $input.first()?.json ?? {};\nconst src = (raw.body && typeof raw.body === 'object' && raw.update_type === undefined) ? raw.body : raw;\nconst updateType = String(src.update_type ?? '').trim();\nlet chatId = '';\nlet userId = '';\nlet username = '';\nlet text = '';\nif (updateType === 'message_created') {\n  const message = src.message ?? {};\n  const sender = message.sender ?? {};\n  const recipient = message.recipient ?? {};\n  if (sender.is_bot === true) return [];\n  text = String(message.body?.text ?? '').trim();\n  if (!text) return [];\n  userId = String(sender.user_id ?? '').trim();\n  username = sender.username || sender.name || sender.first_name || '';\n  chatId = String(recipient.chat_id ?? sender.user_id ?? userId).trim();\n} else if (updateType === 'bot_started') {\n  const user = src.user ?? src.message?.sender ?? {};\n  userId = String(user.user_id ?? src.user_id ?? '').trim();\n  username = user.username || user.name || user.first_name || '';\n  chatId = String(src.chat_id ?? user.chat_id ?? userId).trim();\n  text = '/start';\n} else {\n  return [];\n}\nif (!userId) return [];\nif (!chatId) chatId = userId;\nreturn [{ json: { channel: 'max', chat_id: chatId, user_id: userId, username, text } }];"
       }
     },
     {
@@ -139,13 +139,15 @@
       "parameters": {
         "method": "POST",
         "url": "https://botapi.max.ru/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "specifyQuery": "keypair",
         "queryParameters": {
           "parameters": [
             {
-              "name": "chat_id",
-              "value": "={{ $('Normalize MAX').item.json.chat_id }}"
+              "name": "user_id",
+              "value": "={{ $('Normalize MAX').item.json.user_id }}"
             }
           ]
         },
@@ -153,10 +155,6 @@
         "specifyHeaders": "keypair",
         "headerParameters": {
           "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer REPLACE_WITH_MAX_BOT_TOKEN"
-            },
             {
               "name": "Content-Type",
               "value": "application/json"
@@ -166,8 +164,18 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ { text: (() => { const out = $('Call assistant-core').item.json.reply; return (out && String(out).trim() !== '') ? out : 'Извините, не получилось ответить. Попробуйте ещё раз.'; })() } }}"
-      }
+        "jsonBody": "={{ JSON.stringify({ text: (($json.reply && String($json.reply).trim()) || 'Извините, не получилось ответить. Попробуйте ещё раз.').slice(0, 4000) }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "{{credential_id}}",
+          "name": "MAX bot token"
+        }
+      },
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {

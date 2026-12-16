@@ -67,3 +67,9 @@
 - Проверено e2e через Telegram: сообщение о покраске кафе 100 м² + замер «завтра в 12:00» + согласие → `assistant-core` → `save_lead` → заявка `L-20261216-3QE4` (service, desired_time, channel=telegram, comment) → Google Sheets `{ok:true,row:9}`; тестовая заявка удалена.
 - Apps Script: обновлены массивы SERVICES и DEMO_LEADS под ремонт (`scripts/apps_script.gs`); пользователю нужно вставить новые массивы в скрипт, задеплоить новую версию (URL тот же) и запустить `setup()`.
 - В n8n присутствуют чужие active workflow `outbound-import`, `outbound-overpass-seed`, `outbound-digest` — не трогать.
+
+## MAX — подключён (16.12.2026)
+- Credential «MAX bot token» (`{{credential_id}}`, httpHeaderAuth: Authorization=<token>) создан; токен не хранится в workflow/Git.
+- `channel-max` (`BtHTx3AAyLIJNYaE`) активирован: Webhook POST `/webhook/max-webhook` → Normalize MAX (message_created, bot_started, фильтр ботов) → assistant-core → HTTP `https://botapi.max.ru/messages?user_id=...` с credential.
+- Webhook MAX подписан: URL `https://{{cloudflare_tunnel_url}}/webhook/max-webhook`, update_types message_created/bot_started, secret хранится в config `max_webhook_secret`.
+- Синтетический тест: webhook 200 → Normalize MAX → assistant-core вернул ответ по прайсу → Send MAX reply (на тестовый несуществующий user_id получил 404, ожидаемо). Реальный диалог проверить сообщением боту MAX `{{max_bot}}`.

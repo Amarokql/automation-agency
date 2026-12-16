@@ -20,8 +20,9 @@
 3. Опубликуйте/активируйте workflow. n8n зарегистрирует webhook у Meta (callback URL виден в Trigger; Verify Token — из настроек credential).
 4. Напишите тестовое сообщение на номер — оно попадёт в `assistant-core`, ответ уйдёт в WhatsApp.
 
-### MAX — `channel-max` (`BtHTx3AAyLIJNYaE`)
-Узлы: Webhook Trigger POST `/webhook/max-webhook` → Normalize MAX → Call assistant-core (channel=max) → HTTP Request «Send MAX reply» (`https://botapi.max.ru/messages`).
+### MAX — `channel-max` (`BtHTx3AAyLIJNYaE`) — ПОДКЛЮЧЕНО ✅
+Узлы: Webhook Trigger POST `/webhook/max-webhook` → Normalize MAX → Call assistant-core (channel=max) → HTTP Request «Send MAX reply» (`https://botapi.max.ru/messages`, Header Auth credential «MAX bot token» {{credential_id}}, заголовок `Authorization: <token>`, query `user_id`).
+Статус: бот `{{max_bot}}` («РемонтПро»); webhook подписан через `POST /subscriptions` (update_types `message_created`, `bot_started`, secret в `config.max_webhook_secret`); тестовое событие прошло: Normalize → assistant-core ответил по прайсу. Для реального ответа пользователь должен написать боту в MAX. Примечание: `platform-api2.max.ru` с VPS не проходит TLS-проверку (нужен сертификат Минцифры), поэтому используется `botapi.max.ru` (работает с обычным TLS, методы совпадают).
 1. Получите токен бота MAX (dev.max.ru) и подставьте его в узле `Send MAX reply` вместо `Bearer REPLACE_WITH_MAX_BOT_TOKEN` (лучше через Header Auth credential).
 2. Подпишите webhook бота MAX на URL `https://<ваш-домен-туннеля>/webhook/max-webhook` через API MAX (раздел подписок Bot API).
 3. Активируйте workflow и проверьте диалог. Имена полей и путь API сверяйте с актуальной документацией MAX Bot API — шаблон использует типовые поля `message.sender/recipient/body.text`.
