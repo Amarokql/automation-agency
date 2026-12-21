@@ -40,19 +40,24 @@
 ## Как устроено
 
 ```mermaid
-flowchart LR
-    TG[Telegram<br/>lead-bot-ai] -->|channel=telegram| CORE[(assistant-core<br/>DeepSeek + память)]
-    MAX[Webhook MAX<br/>channel-max] -->|channel=max| CORE
-    WA[WhatsApp Trigger<br/>channel-whatsapp] -.->|шаблон| CORE
-    AV[Webhook Авито<br/>channel-avito] -.->|шаблон| CORE
-    CORE -->|tool save_lead| SAVE[lead-save]
-    CORE -->|audio| STT[transcribe-audio]
-    SAVE --> DB[(Data Tables<br/>leads · services · config · sessions)]
-    SAVE --> SH[Google Sheets<br/>Прайс · Записи]
-    SAVE --> ADM[Карточка админу в Telegram]
-    ADM -.->|кнопки статусов| TG
-    SW[lead-bot-sweeper<br/>каждые 5 мин] --> DB
-    ERR[lead-bot-error<br/>алерты] -.-> ADM
+flowchart TB
+    subgraph CH["Каналы"]
+        direction LR
+        TG["Telegram<br/>lead-bot-ai"]
+        MX["MAX<br/>channel-max"]
+        WA["WhatsApp<br/>channel-whatsapp — шаблон"]
+        AV["Авито<br/>channel-avito — шаблон"]
+    end
+
+    CH --> CORE["assistant-core<br/>AI Agent · DeepSeek · память"]
+    CORE -->|"инструмент save_lead"| SAVE["lead-save"]
+    CORE -->|"голос"| STT["transcribe-audio"]
+    SAVE --> DB[("Data Tables<br/>leads · services · config · sessions")]
+    SAVE --> SH["Google Sheets<br/>Прайс · Записи"]
+    SAVE --> ADM["Карточка админу в Telegram"]
+    ADM -.->|"кнопки статусов"| TG
+    SW["lead-bot-sweeper<br/>каждые 5 мин"] --> DB
+    ERR["lead-bot-error<br/>алерты"] -.-> ADM
 ```
 
 ### Workflow
