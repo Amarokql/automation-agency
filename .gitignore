@@ -1,7 +1,16 @@
+# Секреты и окружение
 .env
 *.env
 secrets/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Служебное
 node_modules/
 *.log
 .DS_Store
 .opencode/
+shots/
