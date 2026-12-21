@@ -41,23 +41,18 @@
 
 ```mermaid
 flowchart TB
-    subgraph CH["Каналы"]
-        direction LR
-        TG["Telegram<br/>lead-bot-ai"]
-        MX["MAX<br/>channel-max"]
-        WA["WhatsApp<br/>channel-whatsapp — шаблон"]
-        AV["Авито<br/>channel-avito — шаблон"]
-    end
+    TG["Telegram — lead-bot-ai"] --> CORE
+    MX["MAX — channel-max"] --> CORE
+    WA["WhatsApp — шаблон"] -.-> CORE
+    AV["Авито — шаблон"] -.-> CORE
 
-    CH --> CORE["assistant-core<br/>AI Agent · DeepSeek · память"]
-    CORE -->|"инструмент save_lead"| SAVE["lead-save"]
+    CORE["assistant-core<br/>AI Agent · DeepSeek · память"] -->|"инструмент save_lead"| SAVE["lead-save"]
     CORE -->|"голос"| STT["transcribe-audio"]
     SAVE --> DB[("Data Tables<br/>leads · services · config · sessions")]
     SAVE --> SH["Google Sheets<br/>Прайс · Записи"]
-    SAVE --> ADM["Карточка админу в Telegram"]
-    ADM -.->|"кнопки статусов"| TG
+    SAVE --> ADM["Карточка админу в Telegram<br/>(кнопки статусов — в lead-bot-ai)"]
     SW["lead-bot-sweeper<br/>каждые 5 мин"] --> DB
-    ERR["lead-bot-error<br/>алерты"] -.-> ADM
+    ERR["lead-bot-error<br/>алерты"] --> ADM
 ```
 
 ### Workflow
