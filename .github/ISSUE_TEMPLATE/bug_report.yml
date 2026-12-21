@@ -1,0 +1,57 @@
+name: Баг
+description: Что-то в workflow работает не так, как описано
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что сообщаете о проблеме. Пожалуйста, не прикладывайте токены, ключи API,
+        номера телефонов клиентов и другие персональные данные — для описания хватит вымышленных.
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Ожидали одно — получили другое.
+      placeholder: Бот не сохранил заявку, хотя согласие было...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести
+      description: Шаги по порядку — от сообщения боту до результата.
+      placeholder: |
+        1. Написать боту «...»
+        2. Дождаться ответа
+        3. Посмотреть execution в n8n
+    validations:
+      required: true
+  - type: dropdown
+    id: workflow
+    attributes:
+      label: Где проблема
+      options:
+        - lead-bot-ai (Telegram)
+        - channel-max (MAX)
+        - assistant-core (AI-модуль)
+        - lead-save (сохранение заявки)
+        - transcribe-audio (голосовые)
+        - lead-bot-sweeper
+        - lead-bot-error
+        - channel-whatsapp / channel-avito (шаблоны)
+        - Google Sheets / Apps Script
+        - другое
+    validations:
+      required: true
+  - type: input
+    id: n8n
+    attributes:
+      label: Версия n8n
+      placeholder: "3.4.4"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Execution ID, лог или скриншот
+      description: Можно просто ID execution — его видно во вкладке Executions.
+    validations:
+      required: false

@@ -1,0 +1,35 @@
+name: Идея или новый канал
+description: Предложить улучшение, новый канал или услугу для демо-стенда
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что хочется
+      description: Опишите задачу, а не только решение — так проще подобрать лучший вариант.
+      placeholder: Хочу подключить Telegram-канал в MAX так, чтобы кнопки статусов работали и там...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Касается
+      options:
+        - AI-модуль assistant-core
+        - Telegram
+        - MAX
+        - WhatsApp
+        - Авито
+        - Google Sheets
+        - Данные и отчёты
+        - Документация
+        - другое
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Зачем это нужно
+      description: Какую проблему или сценарий показа это закрывает.
+    validations:
+      required: false
