@@ -12,9 +12,15 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # Репозиторий хранится в формате объектов SHA-256, и actions/checkout@v4
+      # падает на fetch по SHA. Поэтому забираем исходники tarball-ом через API.
+      - name: Получить исходники
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p src
+          curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" \
+            | tar xz --strip-components=1 -C src
       - name: Проверка workflow и ссылок
-        run: python scripts/validate_repo.py
+        run: python3 src/scripts/validate_repo.py
